@@ -169,9 +169,15 @@ window.VOICE = (function () {
   function setMuted(b) { muted = !!b; localStorage.setItem("bolbahi_muted", muted ? "1" : "0"); if (muted) cancel(); }
   function isMuted() { return muted; }
   function setVoice(langKey, uri) { chosen[langKey] = uri; localStorage.setItem("bolbahi_voice", JSON.stringify(chosen)); }
+  function getVoices() { return voices.slice(); }
+  function getChosen(langKey) { return chosen[langKey] || ""; }
+  function onVoicesChanged(cb) {
+    if (supported) window.speechSynthesis.addEventListener("voiceschanged", cb);
+  }
 
   return {
-    speak, cancel, unlock, voicesFor, pick, setVoice,
+    speak, cancel, unlock, voicesFor, pick, setVoice, getVoices, getChosen,
+    onVoicesChanged,
     setMuted, isMuted, hasVoice, numberToWords, spellNumbers, supported,
   };
 })();

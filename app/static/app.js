@@ -3,7 +3,8 @@
    Vanilla JS, no dependencies. Sections:
      1 state/DOM · 2 helpers · 3 theme · 4 language/chips · 5 speech ·
      6 core flow · 7 confirm sheet · 8 balance · 9 voice confirm ·
-     10 summary · 11 customers · 12 ledger+undo · 13 events · 14 init
+     10 summary · 10b passport · 10c recent · 11 customers · 12 ledger+undo ·
+     10d chart · 10e demo/reset · 15 drawer+router · 16 settings · 13 events · 14 init
    User text is always rendered with textContent (never innerHTML).
    i18n via window.I18N (en/hi/te); voice via window.VOICE.
    ========================================================================= */
@@ -19,10 +20,13 @@ const state = {
   listening: false,
   lastEntryId: null,    // for the 10s undo link
   undoTimer: null,
+  route: "home",        // current hash route
+  muted: false,
 };
 const $ = (id) => document.getElementById(id);
 const els = {
   themeToggle: $("themeToggle"), langSelect: $("langSelect"),
+  pageTitle: $("pageTitle"),
   micBtn: $("micBtn"), micLabel: $("micLabel"),
   transcriptBox: $("transcriptBox"), transcriptPlaceholder: $("transcriptPlaceholder"),
   transcriptText: $("transcriptText"), clearTranscript: $("clearTranscript"),
@@ -43,9 +47,16 @@ const els = {
   recentList: $("recentList"),
   ppRing: $("ppRing"), ppRate: $("ppRate"), ppStatus: $("ppStatus"),
   ppActive: $("ppActive"), ppEntries: $("ppEntries"), ppDays: $("ppDays"),
-  menuBtn: $("menuBtn"), sidebar: $("sidebar"), sideClose: $("sideClose"),
-  sideBackdrop: $("sideBackdrop"),
-  loadDemoBtn: $("loadDemoBtn"), resetBtn: $("resetBtn"), chart: $("chart"),
+  hRing: $("hRing"), hRate: $("hRate"), hStatus: $("hStatus"),
+  menuBtn: $("menuBtn"), drawer: $("drawer"), drawerClose: $("drawerClose"),
+  drawerBackdrop: $("drawerBackdrop"),
+  homeEmpty: $("homeEmpty"), homeLoadDemo: $("homeLoadDemo"),
+  chart: $("chart"), chartEmpty: $("chartEmpty"),
+  setLang: $("setLang"), setThemeLight: $("setThemeLight"), setThemeDark: $("setThemeDark"),
+  voiceSelect: $("voiceSelect"), voiceTestBtn: $("voiceTestBtn"),
+  muteToggle: $("muteToggle"), settingsLoadDemo: $("settingsLoadDemo"), settingsReset: $("settingsReset"),
+  views: Array.from(document.querySelectorAll(".view")),
+  drawerLinks: Array.from(document.querySelectorAll(".drawer-link")),
 };
 
 // 6 brand-compatible hues: teal, saffron, indigo, rose, olive, slate.
@@ -55,7 +66,7 @@ const AVATAR_COLORS = ["#0F766E", "#F59E0B", "#4F46E5", "#E11D48", "#65A30D", "#
 const LANGKEY = () => (state.lang.split("-")[0] || "en");
 function tr(key, vars) { return window.I18N ? I18N.t(key, vars) : key; }
 function speak(text) {
-  if (!text || !window.VOICE) return;
+  if (!text || state.muted || !window.VOICE) return;
   const ok = VOICE.speak(text, LANGKEY());
   if (ok) {
     els.micBtn.classList.add("speaking");
@@ -142,7 +153,7 @@ function dayLabel(iso) {
 }
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-// Apply data-i18n / data-i18n-ph / data-i18n-aria to static DOM.
+// Apply data-i18n / data-i18n-ph / data-i18n-aria / data-i18n-title to static DOM.
 function applyStaticI18n() {
   document.querySelectorAll("[data-i18n]").forEach((el) => {
     el.textContent = tr(el.getAttribute("data-i18n"));
@@ -163,6 +174,8 @@ function applyStaticI18n() {
 function applyTheme(theme) {
   document.documentElement.setAttribute("data-theme", theme);
   els.themeToggle.setAttribute("aria-pressed", theme === "dark");
+  if (els.setThemeLight) els.setThemeLight.setAttribute("aria-pressed", theme !== "dark");
+  if (els.setThemeDark) els.setThemeDark.setAttribute("aria-pressed", theme === "dark");
   localStorage.setItem("bolbahi_theme", theme);
 }
 function initTheme() {
@@ -173,6 +186,8 @@ function initTheme() {
 els.themeToggle.addEventListener("click", () => {
   applyTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark");
 });
+if (els.setThemeLight) els.setThemeLight.addEventListener("click", () => applyTheme("light"));
+if (els.setThemeDark) els.setThemeDark.addEventListener("click", () => applyTheme("dark"));
 
 // ---------- 4. LANGUAGE + CHIPS ----------
 function renderChips() {
@@ -206,11 +221,14 @@ function applyLang() {
   if (window.I18N) I18N.setLang(LANGKEY());
   document.documentElement.lang = state.lang;
   els.langSelect.value = state.lang;
+  if (els.setLang) els.setLang.value = state.lang;
   localStorage.setItem("bolbahi_lang", state.lang);
   if (state.recognition) state.recognition.lang = state.lang;
   applyStaticI18n();
   setMicState("idle");
   renderChips();
+  renderVoiceOptions();
+  applyRoute(state.route, false); // refresh page title in the new language
   refreshAll();
 }
 els.langSelect.addEventListener("change", () => {
@@ -469,7 +487,8 @@ function handleSpokenConfirmation(text) {
 function countUp(el, to, prefix) {
   const from = parseInt(el.textContent.replace(/[^0-9]/g, ""), 10) || 0;
   const render = (v) => { el.textContent = (prefix || "") + fmt(v); };
-  if (reduceMotion || from === to) { render(to); return; }
+  if (reduceMotion || from === to) { render(to); return;
+  }
   const start = performance.now(), dur = 600;
   const step = (now) => {
     const p = Math.min(1, (now - start) / dur);
@@ -484,24 +503,37 @@ async function refreshStats() {
     countUp(els.statOutstanding, s.total_outstanding, "₹");
     countUp(els.statCustomers, s.customer_count);
     countUp(els.statToday, s.entries_today);
+    // Home empty state: visible only when the shop has no data at all.
+    const empty = s.customer_count === 0 && s.total_outstanding === 0;
+    els.homeEmpty.classList.toggle("hidden", !empty);
   } catch (_) {}
 }
 
 // ---------- 10b. CREDIT PASSPORT ----------
+function passportStatusKey(status) {
+  return status === "Lender-ready" ? "status_lender"
+    : status === "Almost ready" ? "status_almost" : "status_building";
+}
+function setRing(el, rate) {
+  const circ = 2 * Math.PI * 52;
+  el.style.strokeDasharray = circ.toFixed(1);
+  el.style.strokeDashoffset = (circ * (1 - rate / 100)).toFixed(1);
+}
 async function refreshPassport() {
   try {
     const p = await api("/api/passport");
+    const statusKey = passportStatusKey(p.status);
+    // Full passport view
     els.ppRate.textContent = p.repayment_rate + "%";
-    const statusKey = p.status === "Lender-ready" ? "status_lender"
-      : p.status === "Almost ready" ? "status_almost" : "status_building";
     els.ppStatus.textContent = tr(statusKey);
     els.ppActive.textContent = fmt(p.active_customers);
     els.ppEntries.textContent = fmt(p.total_entries);
     els.ppDays.textContent = fmt(p.days_active);
-    // circular progress ring (r=52 => circumference ~ 326.7)
-    const circ = 2 * Math.PI * 52;
-    els.ppRing.style.strokeDasharray = circ.toFixed(1);
-    els.ppRing.style.strokeDashoffset = (circ * (1 - p.repayment_rate / 100)).toFixed(1);
+    setRing(els.ppRing, p.repayment_rate);
+    // Home summary card
+    els.hRate.textContent = p.repayment_rate + "%";
+    els.hStatus.textContent = tr(statusKey);
+    setRing(els.hRing, p.repayment_rate);
   } catch (_) {}
 }
 
@@ -514,7 +546,7 @@ async function refreshRecent() {
       const p = document.createElement("p"); p.className = "recent-empty";
       p.textContent = tr("recent_empty"); els.recentList.appendChild(p); return;
     }
-    for (const r of rows.slice(0, 4)) {
+    for (const r of rows.slice(0, 5)) {
       const row = document.createElement("div"); row.className = "recent-row";
       row.dataset.id = r.id;
       const ic = document.createElement("span"); ic.className = "led-ic " + r.type;
@@ -550,6 +582,7 @@ async function refreshCustomers() {
     // sort by highest baaki first
     list.sort((a, b) => b.balance - a.balance);
     els.custSearch.classList.toggle("hidden", list.length <= 5);
+    els.custSearch.value = "";
     for (const c of list) els.customersList.appendChild(customerRow(c));
   } catch (err) { els.customersList.textContent = tr("toast_save_fail", { err: err.message }); }
 }
@@ -569,18 +602,11 @@ function customerRow(c) {
   row.addEventListener("click", () => showCustomer(c.customer));
   return row;
 }
-function demoButton() {
-  const b = document.createElement("button");
-  b.className = "btn-ghost"; b.style.flex = "0 0 auto";
-  b.textContent = tr("load_demo");
-  b.addEventListener("click", loadDemo);
-  return b;
-}
 function emptyCustomers() {
   const d = document.createElement("div"); d.className = "empty";
   d.innerHTML = '<svg viewBox="0 0 64 64" width="72" height="72" fill="none"><circle cx="24" cy="24" r="10" stroke="var(--ink-soft)" stroke-width="3"/><path d="M8 54c0-9 7-16 16-16s16 7 16 16" stroke="var(--ink-soft)" stroke-width="3"/><circle cx="46" cy="22" r="7" stroke="var(--brand)" stroke-width="3"/></svg>';
   const p = document.createElement("p"); p.textContent = tr("empty_customers");
-  d.appendChild(p); d.appendChild(demoButton()); return d;
+  d.appendChild(p); return d;
 }
 async function showCustomer(name) {
   els.custModalTitle.textContent = name;
@@ -658,7 +684,7 @@ function emptyLedger() {
   const d = document.createElement("div"); d.className = "empty";
   d.innerHTML = '<svg viewBox="0 0 64 64" width="72" height="72" fill="none"><rect x="10" y="12" width="44" height="40" rx="6" stroke="var(--ink-soft)" stroke-width="3"/><path d="M20 26h24M20 36h16" stroke="var(--ink-soft)" stroke-width="3" stroke-linecap="round"/><circle cx="48" cy="46" r="10" fill="var(--accent)"/><path d="M45 46h6M48 43v6" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg>';
   const p = document.createElement("p"); p.textContent = tr("empty_ledger");
-  d.appendChild(p); d.appendChild(demoButton()); return d;
+  d.appendChild(p); return d;
 }
 function showUndo(id) {
   state.lastEntryId = id; state.undoTimer && clearTimeout(state.undoTimer);
@@ -692,13 +718,16 @@ async function renderChart() {
     }
     const idx = {};
     days.forEach((d, i) => { idx[_dayKey(d.date)] = i; });
+    let any = false;
     for (const r of rows) {
       const k = _dayKey(new Date(r.created_at));
       if (k in idx) {
+        any = true;
         if (r.type === "credit") days[idx[k]].credit += r.amount;
         else days[idx[k]].payment += r.amount;
       }
     }
+    if (els.chartEmpty) els.chartEmpty.classList.toggle("hidden", any);
     drawChart(days);
   } catch (_) { /* chart is best-effort */ }
 }
@@ -719,7 +748,6 @@ function drawChart(days) {
   const bw = Math.min(13, group * 0.28), gap = 3;
   const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   let s = "";
-  // horizontal gridlines + y-axis value labels
   const steps = 4;
   for (let i = 0; i <= steps; i++) {
     const val = (max * i) / steps;
@@ -757,37 +785,120 @@ async function resetData() {
     await refreshAll();
   } catch (err) { toast(tr("reset_fail", { err: err.message }), "error"); }
 }
-function openSidebar() {
-  els.sidebar.classList.add("open");
-  els.sideBackdrop.classList.remove("hidden");
+
+// ---------- 15. DRAWER + HASH ROUTER ----------
+const ROUTES = ["home", "customers", "ledger", "passport", "insights", "settings"];
+let lastFocused = null;
+
+function currentRoute() {
+  const m = (location.hash || "").match(/^#\/([a-z]+)/);
+  return m && ROUTES.indexOf(m[1]) !== -1 ? m[1] : "home";
+}
+function applyRoute(route, push) {
+  route = ROUTES.indexOf(route) !== -1 ? route : "home";
+  state.route = route;
+  els.views.forEach((v) => v.classList.toggle("hidden", v.dataset.view !== route));
+  els.drawerLinks.forEach((a) => {
+    const on = a.dataset.route === route;
+    a.classList.toggle("active", on);
+    if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+  });
+  // page title in the top bar
+  const titleKey = "nav_" + route;
+  els.pageTitle.textContent = tr(titleKey);
+  els.pageTitle.setAttribute("data-i18n", titleKey);
+  document.title = tr("brand") + " — " + tr(titleKey);
+  if (push && location.hash !== "#/" + route) location.hash = "#/" + route;
+  window.scrollTo(0, 0);
+}
+function navigate(route) {
+  if (location.hash === "#/" + route) applyRoute(route, false);
+  else location.hash = "#/" + route;
+}
+window.addEventListener("hashchange", () => applyRoute(currentRoute(), false));
+
+function openDrawer() {
+  lastFocused = document.activeElement;
+  els.drawer.classList.add("open");
+  els.drawer.setAttribute("aria-hidden", "false");
+  els.drawerBackdrop.classList.remove("hidden");
+  requestAnimationFrame(() => els.drawerBackdrop.classList.add("show"));
   els.menuBtn.setAttribute("aria-expanded", "true");
+  document.body.classList.add("drawer-open");
+  const first = els.drawer.querySelector(".drawer-link, .drawer-close, button, a");
+  if (first) first.focus();
 }
-function closeSidebar() {
-  els.sidebar.classList.remove("open");
-  els.sideBackdrop.classList.add("hidden");
+function closeDrawer() {
+  const wasOpen = els.drawer.classList.contains("open");
+  els.drawer.classList.remove("open");
+  els.drawer.setAttribute("aria-hidden", "true");
+  els.drawerBackdrop.classList.remove("show");
+  setTimeout(() => { if (!els.drawer.classList.contains("open")) els.drawerBackdrop.classList.add("hidden"); }, 220);
   els.menuBtn.setAttribute("aria-expanded", "false");
+  document.body.classList.remove("drawer-open");
+  if (wasOpen && lastFocused && lastFocused.focus) lastFocused.focus();
 }
-function toggleSidebar() {
-  if (els.sidebar.classList.contains("open")) closeSidebar(); else openSidebar();
+function toggleDrawer() {
+  if (els.drawer.classList.contains("open")) closeDrawer(); else openDrawer();
 }
+// focus trap: keep Tab inside the drawer while it is open
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && els.drawer.classList.contains("open")) { closeDrawer(); return; }
+  if (e.key !== "Tab" || !els.drawer.classList.contains("open")) return;
+  const f = els.drawer.querySelectorAll('a[href], button:not([disabled]), select, [tabindex]:not([tabindex="-1"])');
+  if (!f.length) return;
+  const first = f[0], last = f[f.length - 1];
+  if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+});
+
+// ---------- 16. SETTINGS (voice picker, mute) ----------
+function renderVoiceOptions() {
+  if (!els.voiceSelect || !window.VOICE || !VOICE.supported) return;
+  const voices = VOICE.getVoices();
+  const lang = LANGKEY();
+  const match = voices.filter((v) => (v.lang || "").toLowerCase().startsWith(lang));
+  const list = match.length ? match : voices;
+  els.voiceSelect.textContent = "";
+  const auto = document.createElement("option");
+  auto.value = ""; auto.textContent = tr("voice_auto");
+  els.voiceSelect.appendChild(auto);
+  for (const v of list) {
+    const o = document.createElement("option");
+    o.value = v.voiceURI; o.textContent = v.name + " (" + v.lang + ")";
+    els.voiceSelect.appendChild(o);
+  }
+  els.voiceSelect.value = (window.VOICE && VOICE.getChosen) ? VOICE.getChosen(lang) : "";
+}
+function applyMute() {
+  els.muteToggle.setAttribute("aria-checked", state.muted);
+}
+if (els.setLang) els.setLang.addEventListener("change", () => { state.lang = els.setLang.value; applyLang(); });
+if (els.voiceSelect) els.voiceSelect.addEventListener("change", () => {
+  if (window.VOICE && VOICE.setVoice) VOICE.setVoice(LANGKEY(), els.voiceSelect.value);
+});
+if (els.voiceTestBtn) els.voiceTestBtn.addEventListener("click", () => {
+  const sample = tr("voice_test_sample");
+  const prevMute = state.muted; state.muted = false;
+  speak(sample);
+  state.muted = prevMute;
+});
+if (els.muteToggle) els.muteToggle.addEventListener("click", () => {
+  state.muted = !state.muted;
+  if (window.VOICE && VOICE.setMuted) VOICE.setMuted(state.muted);
+  applyMute();
+});
+if (els.settingsLoadDemo) els.settingsLoadDemo.addEventListener("click", loadDemo);
+if (els.settingsReset) els.settingsReset.addEventListener("click", resetData);
 
 // ---------- 13. EVENTS ----------
 els.micBtn.addEventListener("click", toggleMic);
 els.clearTranscript.addEventListener("click", clearTranscript);
-els.menuBtn.addEventListener("click", toggleSidebar);
-els.sideClose.addEventListener("click", closeSidebar);
-els.sideBackdrop.addEventListener("click", closeSidebar);
-document.querySelectorAll(".side-link").forEach((link) => {
-  link.addEventListener("click", () => {
-    document.querySelectorAll(".side-link").forEach((l) => l.classList.remove("active"));
-    link.classList.add("active");
-    const target = document.getElementById(link.dataset.target);
-    if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
-    if (window.matchMedia("(max-width: 1199px)").matches) closeSidebar();
-  });
-});
-els.loadDemoBtn.addEventListener("click", () => { closeSidebar(); loadDemo(); });
-els.resetBtn.addEventListener("click", () => { closeSidebar(); resetData(); });
+els.menuBtn.addEventListener("click", toggleDrawer);
+els.drawerClose.addEventListener("click", closeDrawer);
+els.drawerBackdrop.addEventListener("click", closeDrawer);
+els.drawerLinks.forEach((a) => a.addEventListener("click", () => closeDrawer()));
+if (els.homeLoadDemo) els.homeLoadDemo.addEventListener("click", loadDemo);
 els.sendBtn.addEventListener("click", () => { const v = els.typedInput.value; els.typedInput.value = ""; handleUtterance(v); });
 els.typedInput.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); els.sendBtn.click(); } });
 els.chips.addEventListener("click", (e) => {
@@ -805,7 +916,7 @@ els.custSearch.addEventListener("input", filterCustomers);
 document.querySelectorAll('[data-close="confirm"]').forEach((b) => b.addEventListener("click", closeConfirm));
 document.querySelectorAll('[data-close="cust"]').forEach((b) => b.addEventListener("click", () => closeModal(els.custModal)));
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") { closeConfirm(); closeModal(els.custModal); closeSidebar(); }
+  if (e.key === "Escape") { closeConfirm(); closeModal(els.custModal); }
 });
 function filterCustomers() {
   const q = els.custSearch.value.trim().toLowerCase();
@@ -814,15 +925,20 @@ function filterCustomers() {
     if (name) row.style.display = name.textContent.toLowerCase().includes(q) ? "" : "none";
   });
 }
+if (window.VOICE && VOICE.onVoicesChanged) {
+  VOICE.onVoicesChanged(() => { renderVoiceOptions(); });
+}
 
 // ---------- 14. INIT ----------
 function init() {
   initTheme();
   if (window.I18N && I18N.checkCompleteness) I18N.checkCompleteness();
+  state.muted = (window.VOICE && VOICE.isMuted) ? VOICE.isMuted() : false;
   applyLang();
+  applyMute();
   setupRecognition();
+  applyRoute(currentRoute(), false);
   if (!RecognitionCtor) setStatus(tr("mic_unsupported"), "error");
-  if (window.VOICE && !VOICE.supported) { /* text-only fallback already handled */ }
   // page-load stagger
   document.querySelectorAll(".stat, .panel, .voice-stage").forEach((el) => el.classList.add("reveal"));
 }
