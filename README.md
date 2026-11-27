@@ -1,12 +1,12 @@
-# Bolbahi
+﻿# Bolbahi
 
 **A voice-first udhaar (credit) ledger for Indian kirana shops.**
 
-Shopkeepers speak naturally — Hinglish, Telugu in Roman script, or English — and
+Shopkeepers speak naturally â€” Hinglish, Telugu in Roman script, or English â€” and
 Bolbahi records credit given, payments received, and answers "kitna baaki hai?"
 out loud. **Day 1** was the backend (API, rule-based parser, SQLite, Docker).
 **Day 2** adds the full **frontend**: a mobile-first single page with voice input
-(Web Speech API), spoken confirmations, and spoken balance replies — plain
+(Web Speech API), spoken confirmations, and spoken balance replies â€” plain
 HTML/CSS/vanilla JS, no build step, no external dependencies.
 
 ---
@@ -36,7 +36,7 @@ docker compose up --build
 ```
 
 If the key is not set, `POST /api/parse-llm` returns `{"error":"key not set"}`
-with HTTP 200 — it never crashes.
+with HTTP 200 â€” it never crashes.
 
 ---
 
@@ -63,6 +63,7 @@ All parser and API tests pass (50 tests).
 | GET    | `/api/customers/{name}`  | Balance + transaction history for one customer     |
 | POST   | `/api/query`             | Ask a balance question in natural language         |
 | GET    | `/api/ledger`            | All transactions, newest first                     |
+| DELETE | `/api/entries/{id}`      | Soft-delete an entry (10s "Undo")                  |
 | GET    | `/api/summary`           | Shop stats: total_outstanding, customer_count, entries_today |
 | POST   | `/api/parse-llm`         | Optional Anthropic parse (or `key not set`)        |
 
@@ -104,11 +105,11 @@ returns: `intent, customer, item, amount, quantity, confidence, raw`.
 | 7 | `Ravi ki 100 rupayalu udhaar ivvandi` | add_credit | Ravi | 100 | Telugu roman |
 | 8 | `Give Kumar 50 rupees credit for sugar` | add_credit | Kumar | 50 | item=sugar |
 | 9 | `Mohan ko paanch sau udhaar diya` | add_credit | Mohan | 500 | "paanch sau" = 500 |
-| 10 | `Ajay ko ₹75 udhaar` | add_credit | Ajay | 75 | ₹ symbol |
+| 10 | `Ajay ko â‚¹75 udhaar` | add_credit | Ajay | 75 | â‚¹ symbol |
 
 Number words supported alongside digits: `sau`, `do sau`, `dedh sau`,
 `paanch sau`, `hazaar`, `hundred`, `two fifty`, `nooru`, and more. Currency
-markers: `Rs`, `₹`, `rupaye`, `rupees`, `rupayalu`. Names are normalized so
+markers: `Rs`, `â‚¹`, `rupaye`, `rupees`, `rupayalu`. Names are normalized so
 `ramu` and `Ramu` map to the same customer.
 
 ---
@@ -124,8 +125,8 @@ bolbahi/
     models.py          # Pydantic request models
     static/
       index.html       # single-page frontend (mobile-first)
-      style.css        # high-contrast styling, no external assets
-      app.js           # voice + typed flow, confirm card, speak-back
+      styles.css       # Digital Khata design system (tokens, themes)
+      app.js           # voice + typed flow, confirm sheet, panels
   tests/
     test_parser.py     # 40 parser cases
     test_api.py        # API flow + summary + static-asset tests
@@ -150,7 +151,7 @@ bolbahi/
 4. `POST /api/entries` stores the transaction in **SQLite**; balance is
    `sum(credit) - sum(payment)`. The ledger, customers, and stats refresh.
 5. Balance questions ("Ramu ka kitna baaki hai?") go through `POST /api/query`
-   and the app **speaks the balance** — no confirm step.
+   and the app **speaks the balance** â€” no confirm step.
 
 ### Voice support & graceful fallback
 - Voice input uses the browser **Web Speech API** (`SpeechRecognition`) and
@@ -169,25 +170,25 @@ Run `docker compose up --build`, open <http://localhost:3000>, and try these.
 
 | # | Say / type | Expected |
 |---|-----------|----------|
-| 1 | `Ramu ko 150 udhaar` | Confirm card: Ramu, credit, ₹150; spoken "Ramu, 150 rupaye udhaar. Sahi hai?" |
-| 2 | `Ramu ko 2 kilo chawal, 150 udhaar` | Confirm card: Ramu, ₹150, item chawal, qty "2 kilo" |
-| 3 | `Sita ne 200 diye` | Confirm card: Sita, **payment**, ₹200 |
-| 4 | `Sita paid 200` | Confirm card: Sita, payment, ₹200 |
-| 5 | `Ravi ki 100 rupayalu udhaar ivvandi` | Confirm card: Ravi, credit, ₹100 |
-| 6 | `Give Kumar 50 rupees credit for sugar` | Confirm card: Kumar, ₹50, item sugar |
-| 7 | `Mohan ko paanch sau udhaar diya` | Confirm card: Mohan, credit, ₹500 |
+| 1 | `Ramu ko 150 udhaar` | Confirm card: Ramu, credit, â‚¹150; spoken "Ramu, 150 rupaye udhaar. Sahi hai?" |
+| 2 | `Ramu ko 2 kilo chawal, 150 udhaar` | Confirm card: Ramu, â‚¹150, item chawal, qty "2 kilo" |
+| 3 | `Sita ne 200 diye` | Confirm card: Sita, **payment**, â‚¹200 |
+| 4 | `Sita paid 200` | Confirm card: Sita, payment, â‚¹200 |
+| 5 | `Ravi ki 100 rupayalu udhaar ivvandi` | Confirm card: Ravi, credit, â‚¹100 |
+| 6 | `Give Kumar 50 rupees credit for sugar` | Confirm card: Kumar, â‚¹50, item sugar |
+| 7 | `Mohan ko paanch sau udhaar diya` | Confirm card: Mohan, credit, â‚¹500 |
 | 8 | `Ramu ka kitna baaki hai?` | Balance card + spoken reply (no confirm) |
 | 9 | `Ramu ki balance entha?` | Balance card for Ramu |
 | 10 | `hello world` (gibberish) | "Samajh nahi aaya, dobara boliye." + typed box focused |
 
-**Confirm-by-voice:** after a card appears, say **"haan"** → saves; say **"nahi"**
-→ cancels. Confirm button disables after one click (no double-save).
+**Confirm-by-voice:** after a card appears, say **"haan"** â†’ saves; say **"nahi"**
+â†’ cancels. Confirm button disables after one click (no double-save).
 
 **Mic-denied test:** open in Firefox (or deny mic permission in Chrome). Expected:
-a clear message like "Mic ki permission nahi mili… ya type karein", mic button
+a clear message like "Mic ki permission nahi miliâ€¦ ya type karein", mic button
 shows an error state, and the **typed box + Send + chips still work end to end**.
 
-**Firefox test:** mic is unsupported → banner "Mic is browser me available nahi",
+**Firefox test:** mic is unsupported â†’ banner "Mic is browser me available nahi",
 typed flow fully functional, no console errors.
 
 ---
