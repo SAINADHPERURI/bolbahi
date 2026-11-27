@@ -107,7 +107,8 @@ GIVE_VERBS = ["gave", "give", "diya", "de diya", "dede", "de", "di", "icchi"]
 # balance query
 BALANCE_WORDS = [
     "kitna", "kitni", "kitne", "how much", "balance", "entha", "enti",
-    "eppudu", "pending", "due", "owes", "remaining", "baaki hai", "baki hai",
+    "eppudu", "pending", "due", "owes", "remaining", "baaki", "baki",
+    "baaki hai", "baki hai",
 ]
 
 # ---------------------------------------------------------------------------

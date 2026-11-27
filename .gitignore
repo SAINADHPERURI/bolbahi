@@ -19,3 +19,10 @@ venv/
 Thumbs.db
 .idea/
 .vscode/
+
+# Node / Playwright (dev-only test tooling)
+node_modules/
+package.json
+package-lock.json
+test-results/
+playwright-report/
