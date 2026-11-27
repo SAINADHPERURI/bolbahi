@@ -4,8 +4,10 @@
 
 Shopkeepers speak naturally — Hinglish, Telugu in Roman script, or English — and
 Bolbahi records credit given, payments received, and answers "kitna baaki hai?"
-out loud. This is the **Day 1 backend**: API, rule-based parser, SQLite, tests,
-and Docker. (Frontend comes later; there is a placeholder page for now.)
+out loud. **Day 1** was the backend (API, rule-based parser, SQLite, Docker).
+**Day 2** adds the full **frontend**: a mobile-first single page with voice input
+(Web Speech API), spoken confirmations, and spoken balance replies — plain
+HTML/CSS/vanilla JS, no build step, no external dependencies.
 
 ---
 
@@ -53,7 +55,7 @@ All parser and API tests pass (50 tests).
 
 | Method | Path                     | Purpose                                            |
 |--------|--------------------------|----------------------------------------------------|
-| GET    | `/`                      | Placeholder page                                   |
+| GET    | `/`                      | Single-page frontend                               |
 | GET    | `/health`                | `{"status":"ok"}`                                  |
 | POST   | `/api/parse`             | Parse text into a dict (does **not** save)         |
 | POST   | `/api/entries`           | Save an entry; returns entry + new balance         |
@@ -61,6 +63,7 @@ All parser and API tests pass (50 tests).
 | GET    | `/api/customers/{name}`  | Balance + transaction history for one customer     |
 | POST   | `/api/query`             | Ask a balance question in natural language         |
 | GET    | `/api/ledger`            | All transactions, newest first                     |
+| GET    | `/api/summary`           | Shop stats: total_outstanding, customer_count, entries_today |
 | POST   | `/api/parse-llm`         | Optional Anthropic parse (or `key not set`)        |
 
 ### End-to-end curl demo
@@ -115,14 +118,17 @@ markers: `Rs`, `₹`, `rupaye`, `rupees`, `rupayalu`. Names are normalized so
 ```
 bolbahi/
   app/
-    main.py            # FastAPI app, routes, serves static/index.html at "/"
+    main.py            # FastAPI app, routes, serves the frontend at "/"
     parser.py          # rule-based parser (the core logic)
     db.py              # SQLite helpers (sqlite3, no ORM)
     models.py          # Pydantic request models
-    static/index.html  # placeholder page
+    static/
+      index.html       # single-page frontend (mobile-first)
+      style.css        # high-contrast styling, no external assets
+      app.js           # voice + typed flow, confirm card, speak-back
   tests/
     test_parser.py     # 40 parser cases
-    test_api.py        # API flow tests
+    test_api.py        # API flow + summary + static-asset tests
   Dockerfile
   docker-compose.yml
   requirements.txt
@@ -133,14 +139,57 @@ bolbahi/
 
 ## How it works (for the demo)
 
-1. **Speak / type** an utterance.
+1. **Speak / type** an utterance (tap the mic, or use the typed box / example chips).
 2. `POST /api/parse` runs the **rule-based parser**: it detects the intent from
    keyword lists (udhaar, baaki, diye, paid, ivvandi, entha...), pulls out the
    amount (digits or number-words next to a currency marker), and finds the
    customer (a capitalized word or the word before `ko/ne/ka/ki`).
-3. `POST /api/entries` stores the transaction in **SQLite**; balance is
-   `sum(credit) - sum(payment)`.
-4. `POST /api/query` parses a balance question and returns a short **Hinglish
-   `spoken_reply`** the frontend will read aloud.
+3. The **confirm card** appears with editable fields; the app **speaks it aloud**
+   ("Ramu, 150 rupaye udhaar. Sahi hai?"). Say **haan/yes/sahi/ok** or tap
+   **Haan, save karo** to save; **nahi/no/cancel** to cancel.
+4. `POST /api/entries` stores the transaction in **SQLite**; balance is
+   `sum(credit) - sum(payment)`. The ledger, customers, and stats refresh.
+5. Balance questions ("Ramu ka kitna baaki hai?") go through `POST /api/query`
+   and the app **speaks the balance** — no confirm step.
 
-Built for the hackathon. No external services, minimal dependencies.
+### Voice support & graceful fallback
+- Voice input uses the browser **Web Speech API** (`SpeechRecognition`) and
+  replies use `speechSynthesis`. No API keys.
+- Works best in **Chrome/Edge**. If the mic is unavailable (Firefox, denied
+  permission, no HTTPS), the app shows a clear message and the **typed input
+  keeps working** fully.
+
+---
+
+## Manual QA checklist (Day 2)
+
+Run `docker compose up --build`, open <http://localhost:3000>, and try these.
+
+**Spoken or typed sentences (expect the shown result):**
+
+| # | Say / type | Expected |
+|---|-----------|----------|
+| 1 | `Ramu ko 150 udhaar` | Confirm card: Ramu, credit, ₹150; spoken "Ramu, 150 rupaye udhaar. Sahi hai?" |
+| 2 | `Ramu ko 2 kilo chawal, 150 udhaar` | Confirm card: Ramu, ₹150, item chawal, qty "2 kilo" |
+| 3 | `Sita ne 200 diye` | Confirm card: Sita, **payment**, ₹200 |
+| 4 | `Sita paid 200` | Confirm card: Sita, payment, ₹200 |
+| 5 | `Ravi ki 100 rupayalu udhaar ivvandi` | Confirm card: Ravi, credit, ₹100 |
+| 6 | `Give Kumar 50 rupees credit for sugar` | Confirm card: Kumar, ₹50, item sugar |
+| 7 | `Mohan ko paanch sau udhaar diya` | Confirm card: Mohan, credit, ₹500 |
+| 8 | `Ramu ka kitna baaki hai?` | Balance card + spoken reply (no confirm) |
+| 9 | `Ramu ki balance entha?` | Balance card for Ramu |
+| 10 | `hello world` (gibberish) | "Samajh nahi aaya, dobara boliye." + typed box focused |
+
+**Confirm-by-voice:** after a card appears, say **"haan"** → saves; say **"nahi"**
+→ cancels. Confirm button disables after one click (no double-save).
+
+**Mic-denied test:** open in Firefox (or deny mic permission in Chrome). Expected:
+a clear message like "Mic ki permission nahi mili… ya type karein", mic button
+shows an error state, and the **typed box + Send + chips still work end to end**.
+
+**Firefox test:** mic is unsupported → banner "Mic is browser me available nahi",
+typed flow fully functional, no console errors.
+
+---
+
+Built for the hackathon. No external services, no build step, minimal dependencies.
