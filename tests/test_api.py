@@ -47,6 +47,16 @@ def test_index_page(client):
     assert "Bolbahi" in r.text
 
 
+def test_static_assets_served(client):
+    # The frontend's CSS and JS must be reachable for the page to work.
+    css = client.get("/static/style.css")
+    js = client.get("/static/app.js")
+    assert css.status_code == 200
+    assert js.status_code == 200
+    assert "mic-btn" in css.text
+    assert "handleUtterance" in js.text
+
+
 def test_parse_no_save(client):
     r = client.post("/api/parse", json={"text": "Ramu ko 150 udhaar"})
     assert r.status_code == 200

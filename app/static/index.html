@@ -2,28 +2,140 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Bolbahi — Backend running</title>
-  <style>
-    body { font-family: system-ui, sans-serif; background: #0f172a; color: #e2e8f0;
-           display: flex; min-height: 100vh; margin: 0; align-items: center;
-           justify-content: center; }
-    .card { background: #1e293b; padding: 2.5rem 3rem; border-radius: 16px;
-            box-shadow: 0 10px 30px rgba(0,0,0,.4); text-align: center; max-width: 32rem; }
-    h1 { margin: 0 0 .5rem; font-size: 2rem; }
-    p { color: #94a3b8; margin: .4rem 0; }
-    a { color: #38bdf8; text-decoration: none; font-weight: 600; }
-    .badge { display: inline-block; background: #16a34a; color: white;
-             padding: .25rem .75rem; border-radius: 999px; font-size: .8rem;
-             margin-bottom: 1rem; }
-  </style>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>Bolbahi — Udhaar Ledger</title>
+  <link rel="stylesheet" href="/static/style.css" />
 </head>
 <body>
-  <div class="card">
-    <div class="badge">Backend running</div>
-    <h1>Bolbahi</h1>
-    <p>Voice-first udhaar ledger for kirana shops.</p>
-    <p>Day 1 backend is live. API docs at <a href="/docs">/docs</a>.</p>
-  </div>
+  <!-- ===================== HEADER ===================== -->
+  <header class="app-header">
+    <h1>Bolbahi <span class="logo-dot">₹</span></h1>
+    <p class="tagline">Bolo, aur udhaar likh lo — voice-first khata for kirana shops.</p>
+
+    <!-- Stats strip (filled from GET /api/summary) -->
+    <div class="stats-strip" id="statsStrip" aria-label="Shop summary">
+      <div class="stat"><span class="stat-value" id="statOutstanding">–</span>
+        <span class="stat-label">Total baaki</span></div>
+      <div class="stat"><span class="stat-value" id="statCustomers">–</span>
+        <span class="stat-label">Customers</span></div>
+      <div class="stat"><span class="stat-value" id="statToday">–</span>
+        <span class="stat-label">Aaj ke entries</span></div>
+    </div>
+
+    <!-- Language selector: sets recognition + speech language, persisted -->
+    <div class="lang-row">
+      <label for="langSelect">Bhasha / Language</label>
+      <select id="langSelect">
+        <option value="hi-IN">हिन्दी (Hindi)</option>
+        <option value="te-IN">తెలుగు (Telugu)</option>
+        <option value="en-IN">English (India)</option>
+      </select>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- ===================== VOICE / INPUT CARD ===================== -->
+    <section class="card" aria-label="Record or type an entry">
+      <!-- Big mic button with clear states -->
+      <button id="micBtn" class="mic-btn" aria-label="Tap to speak">
+        <span class="mic-icon">🎤</span>
+        <span class="mic-label" id="micLabel">Tap to speak</span>
+      </button>
+
+      <!-- Live transcript appears here while speaking -->
+      <div class="transcript-box" id="transcriptBox" aria-live="polite">
+        <span class="placeholder" id="transcriptPlaceholder">Aapki awaaz yahan dikhegi…</span>
+      </div>
+
+      <!-- Friendly message area (mic errors / status) -->
+      <p class="status-msg" id="statusMsg" role="status"></p>
+
+      <!-- Typed fallback (always fully functional) -->
+      <div class="typed-row">
+        <input id="typedInput" type="text"
+               placeholder="Ya yahan type karein… e.g. Ramu ko 150 udhaar"
+               autocomplete="off" />
+        <button id="sendBtn" class="btn-primary">Send</button>
+      </div>
+
+      <!-- One-tap example chips -->
+      <div class="chips" id="chips">
+        <button class="chip" data-text="Ramu ko 150 udhaar">Ramu ko 150 udhaar</button>
+        <button class="chip" data-text="Sita ne 200 diye">Sita ne 200 diye</button>
+        <button class="chip" data-text="Ramu ka kitna baaki hai?">Ramu ka kitna baaki hai?</button>
+      </div>
+    </section>
+
+    <!-- ===================== CONFIRM CARD (hidden until parse) ===================== -->
+    <section class="card confirm-card hidden" id="confirmCard" aria-label="Confirm entry">
+      <h2 id="confirmTitle">Confirm karein</h2>
+      <!-- Editable fields so the user can fix a wrong name/amount -->
+      <div class="field-grid">
+        <label>Customer
+          <input id="cfCustomer" type="text" />
+        </label>
+        <label>Type
+          <select id="cfType">
+            <option value="credit">Credit (udhaar diya)</option>
+            <option value="payment">Payment (mile / jama)</option>
+          </select>
+        </label>
+        <label>Amount (₹)
+          <input id="cfAmount" type="number" min="0" />
+        </label>
+        <label>Item
+          <input id="cfItem" type="text" placeholder="optional" />
+        </label>
+        <label>Quantity
+          <input id="cfQuantity" type="text" placeholder="optional" />
+        </label>
+      </div>
+      <p class="confidence" id="cfConfidence"></p>
+      <div class="confirm-actions">
+        <button id="confirmBtn" class="btn-primary">Haan, save karo</button>
+        <button id="cancelBtn" class="btn-ghost">Nahi</button>
+      </div>
+    </section>
+
+    <!-- ===================== BALANCE CARD (shown for queries) ===================== -->
+    <section class="card balance-card hidden" id="balanceCard" aria-label="Balance result">
+      <h2 id="balanceTitle">Balance</h2>
+      <p class="balance-amount" id="balanceAmount">–</p>
+      <p class="balance-reply" id="balanceReply"></p>
+    </section>
+
+    <!-- ===================== CUSTOMERS PANEL ===================== -->
+    <section class="card" aria-label="Customers">
+      <h2>Customers</h2>
+      <div id="customersList" class="customers-list">
+        <p class="empty">Loading…</p>
+      </div>
+      <!-- Selected customer's history -->
+      <div id="historyBox" class="history-box hidden">
+        <h3 id="historyTitle">History</h3>
+        <ul id="historyList" class="history-list"></ul>
+      </div>
+    </section>
+
+    <!-- ===================== LEDGER TABLE ===================== -->
+    <section class="card" aria-label="Ledger">
+      <h2>Ledger <span class="muted">(latest first)</span></h2>
+      <table class="ledger-table">
+        <thead>
+          <tr><th>Customer</th><th>Item</th><th>Type</th><th class="num">Amount</th></tr>
+        </thead>
+        <tbody id="ledgerBody">
+          <tr><td colspan="4" class="empty">Loading…</td></tr>
+        </tbody>
+      </table>
+    </section>
+  </main>
+
+  <footer class="app-footer">
+    <p>Bolbahi · Day 2 frontend · <a href="/docs">API docs</a></p>
+  </footer>
+
+  <script src="/static/app.js"></script>
 </body>
 </html>
