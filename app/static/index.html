@@ -1,139 +1,213 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#0f172a" />
-  <title>Bolbahi — Udhaar Ledger</title>
-  <link rel="stylesheet" href="/static/style.css" />
+  <meta name="theme-color" content="#0F766E" />
+  <title>Bolbahi — Digital Khata</title>
+  <link rel="stylesheet" href="/static/styles.css" />
 </head>
 <body>
-  <!-- ===================== HEADER ===================== -->
-  <header class="app-header">
-    <h1>Bolbahi <span class="logo-dot">₹</span></h1>
-    <p class="tagline">Bolo, aur udhaar likh lo — voice-first khata for kirana shops.</p>
-
-    <!-- Stats strip (filled from GET /api/summary) -->
-    <div class="stats-strip" id="statsStrip" aria-label="Shop summary">
-      <div class="stat"><span class="stat-value" id="statOutstanding">–</span>
-        <span class="stat-label">Total baaki</span></div>
-      <div class="stat"><span class="stat-value" id="statCustomers">–</span>
-        <span class="stat-label">Customers</span></div>
-      <div class="stat"><span class="stat-value" id="statToday">–</span>
-        <span class="stat-label">Aaj ke entries</span></div>
+  <!-- ===================== TOP BAR ===================== -->
+  <header class="topbar">
+    <div class="brand">
+      <!-- Logo mark: a mic fused with a rupee sign -->
+      <span class="logo-mark" aria-hidden="true">
+        <svg viewBox="0 0 48 48" width="34" height="34" fill="none">
+          <rect x="18" y="6" width="12" height="22" rx="6" fill="#fff"/>
+          <path d="M14 22a10 10 0 0 0 20 0" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+          <line x1="24" y1="32" x2="24" y2="40" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+          <text x="24" y="27" font-size="13" font-weight="700" text-anchor="middle" fill="#0F766E">₹</text>
+        </svg>
+      </span>
+      <span class="brand-name">Bolbahi</span>
     </div>
 
-    <!-- Language selector: sets recognition + speech language, persisted -->
-    <div class="lang-row">
-      <label for="langSelect">Bhasha / Language</label>
-      <select id="langSelect">
-        <option value="hi-IN">हिन्दी (Hindi)</option>
-        <option value="te-IN">తెలుగు (Telugu)</option>
-        <option value="en-IN">English (India)</option>
-      </select>
+    <div class="topbar-actions">
+      <!-- Language pill with globe icon -->
+      <label class="lang-pill">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" aria-hidden="true">
+          <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/>
+          <path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18" stroke="currentColor" stroke-width="1.5"/>
+        </svg>
+        <select id="langSelect" aria-label="Language">
+          <option value="hi-IN">हिन्दी</option>
+          <option value="te-IN">తెలుగు</option>
+          <option value="en-IN">English</option>
+        </select>
+      </label>
+      <!-- Theme toggle -->
+      <button id="themeToggle" class="icon-btn" aria-label="Toggle theme" aria-pressed="false">
+        <svg class="ic-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" aria-hidden="true">
+          <circle cx="12" cy="12" r="4.5" stroke="currentColor" stroke-width="2"/>
+          <path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6L19 19M19 5l-1.4 1.4M6.4 17.6L5 19" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        <svg class="ic-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" aria-hidden="true">
+          <path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+        </svg>
+      </button>
     </div>
   </header>
 
-  <main class="container">
-    <!-- ===================== VOICE / INPUT CARD ===================== -->
-    <section class="card hero" aria-label="Record or type an entry">
-      <!-- Big mic button first, centered, with a short hint -->
-      <button id="micBtn" class="mic-btn" aria-label="Tap to speak">
-        <span class="mic-icon">🎤</span>
-        <span class="mic-label" id="micLabel">Tap to speak</span>
-      </button>
-      <p class="hero-hint" id="heroHint">Tap and say: <strong>Ramu ko 2 kilo chawal, 150 udhaar</strong></p>
+  <!-- ===================== APP GRID ===================== -->
+  <main class="app">
+    <!-- ---------- LEFT: VOICE STAGE ---------- -->
+    <section class="voice-stage" aria-label="Voice stage">
+      <div class="mic-dock">
+        <button id="micBtn" class="mic-btn" aria-label="Tap to speak" aria-pressed="false">
+          <span class="glow-ring" aria-hidden="true"></span>
+          <span class="rings" aria-hidden="true"><i></i><i></i><i></i></span>
+          <svg class="mic-ic" viewBox="0 0 24 24" width="40" height="40" fill="none" aria-hidden="true">
+            <rect x="9" y="3" width="6" height="12" rx="3" fill="currentColor"/>
+            <path d="M6 11a6 6 0 0 0 12 0M12 17v4M9 21h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+          <span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+          <svg class="arc" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46"/></svg>
+        </button>
+        <p class="mic-label" id="micLabel">Tap to speak</p>
+      </div>
 
-      <!-- Live transcript appears here while speaking -->
-      <div class="transcript-box" id="transcriptBox" aria-live="polite">
+      <!-- Live transcript (aria-live) -->
+      <div class="transcript" id="transcriptBox" aria-live="polite">
         <span class="placeholder" id="transcriptPlaceholder">Aapki awaaz yahan dikhegi…</span>
       </div>
 
-      <!-- Friendly message area (mic errors / status) -->
-      <p class="status-msg" id="statusMsg" role="status"></p>
+      <p class="hero-hint" id="heroHint">Tap and say: <strong>Ramu ko 2 kilo chawal, 150 udhaar</strong></p>
 
-      <!-- Typed fallback (always fully functional) -->
-      <div class="typed-row">
-        <input id="typedInput" type="text"
-               placeholder="Ya yahan type karein… e.g. Ramu ko 150 udhaar"
-               autocomplete="off" />
-        <button id="sendBtn" class="btn-primary">Send</button>
-      </div>
-
-      <!-- One-tap example chips (language-aware, filled by JS) -->
+      <!-- Example chips (filled by JS, language-aware) -->
       <div class="chips" id="chips"></div>
+
+      <!-- Typed fallback -->
+      <div class="typed">
+        <input id="typedInput" type="text" placeholder="ya type karein…"
+               aria-label="Type an entry" autocomplete="off" />
+        <button id="sendBtn" class="send-btn" aria-label="Send">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" aria-hidden="true">
+            <path d="M4 12l16-8-6 16-2-6-6-2z" fill="currentColor"/>
+          </svg>
+        </button>
+      </div>
+      <p class="status-msg" id="statusMsg" role="status"></p>
     </section>
 
-    <!-- ===================== CONFIRM CARD (hidden until parse) ===================== -->
-    <section class="card confirm-card hidden" id="confirmCard" aria-label="Confirm entry">
-      <h2 id="confirmTitle">Confirm karein</h2>
-      <!-- Editable fields so the user can fix a wrong name/amount -->
-      <div class="field-grid">
-        <label>Customer
-          <input id="cfCustomer" type="text" />
-        </label>
-        <label>Type
-          <select id="cfType">
-            <option value="credit">Credit (udhaar diya)</option>
-            <option value="payment">Payment (mile / jama)</option>
-          </select>
-        </label>
-        <label>Amount (₹)
-          <input id="cfAmount" type="number" min="0" />
-        </label>
-        <label>Item
-          <input id="cfItem" type="text" placeholder="optional" />
-        </label>
-        <label>Quantity
-          <input id="cfQuantity" type="text" placeholder="optional" />
-        </label>
+    <!-- ---------- RIGHT: CONTENT ---------- -->
+    <div class="content">
+      <!-- Summary strip -->
+      <section class="summary" id="statsStrip" aria-label="Shop summary">
+        <div class="stat">
+          <span class="stat-ic owe" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none"><path d="M12 19V5M6 11l6-6 6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </span>
+          <span class="stat-value" id="statOutstanding">0</span>
+          <span class="stat-label">Total baaki</span>
+        </div>
+        <div class="stat">
+          <span class="stat-ic brand" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none"><circle cx="9" cy="8" r="3.2" stroke="currentColor" stroke-width="2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 6.5a3 3 0 0 1 0 5.8M18 20c0-2.5-1-4.5-3-5.6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          </span>
+          <span class="stat-value" id="statCustomers">0</span>
+          <span class="stat-label">Customers</span>
+        </div>
+        <div class="stat">
+          <span class="stat-ic accent" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none"><rect x="4" y="5" width="16" height="16" rx="3" stroke="currentColor" stroke-width="2"/><path d="M4 9h16M8 3v4M16 3v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          </span>
+          <span class="stat-value" id="statToday">0</span>
+          <span class="stat-label">Aaj ke entries</span>
+        </div>
+      </section>
+
+      <!-- Customers -->
+      <section class="panel" aria-label="Customers">
+        <div class="panel-head">
+          <h2>Customers</h2>
+          <input id="custSearch" class="search hidden" type="search"
+                 placeholder="Dhundo…" aria-label="Search customers" />
+        </div>
+        <div id="customersList" class="customers"></div>
+      </section>
+
+      <!-- Ledger -->
+      <section class="panel" aria-label="Ledger">
+        <div class="panel-head">
+          <h2>Ledger</h2>
+        </div>
+        <div id="undoBar" class="undo-bar hidden">
+          <span>Entry save ho gayi.</span>
+          <button id="undoBtn" class="undo-btn">Undo</button>
+        </div>
+        <div id="ledgerList" class="ledger"></div>
+      </section>
+    </div>
+  </main>
+
+  <!-- ===================== CONFIRM SHEET / MODAL ===================== -->
+  <div id="confirmModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+    <div class="backdrop" data-close="confirm"></div>
+    <div class="sheet">
+      <div class="sheet-head">
+        <div class="avatar" id="cfAvatar">R</div>
+        <div class="sheet-title">
+          <h2 id="confirmTitle">Confirm karein</h2>
+          <span class="source-badge" id="sourceBadge">Rules</span>
+        </div>
       </div>
-      <p class="confidence" id="cfConfidence"></p>
-      <div class="confirm-actions">
+
+      <label class="field">
+        <span>Customer</span>
+        <input id="cfCustomer" type="text" />
+      </label>
+
+      <!-- Credit/Payment segmented switch -->
+      <div class="segment" role="group" aria-label="Entry type">
+        <button id="typeCredit" class="seg-credit" aria-pressed="true">Credit</button>
+        <button id="typePayment" class="seg-payment" aria-pressed="false">Payment</button>
+      </div>
+
+      <div class="amount-row">
+        <span class="rupee">₹</span>
+        <input id="cfAmount" type="number" min="0" class="amount-input" aria-label="Amount" />
+      </div>
+
+      <div class="two-col">
+        <label class="field"><span>Item</span><input id="cfItem" type="text" placeholder="optional" /></label>
+        <label class="field"><span>Quantity</span><input id="cfQuantity" type="text" placeholder="optional" /></label>
+      </div>
+
+      <!-- Confidence meter -->
+      <div class="conf">
+        <div class="conf-bar"><span id="confBar"></span></div>
+        <span class="conf-hint" id="confHint"></span>
+      </div>
+
+      <div class="sheet-actions">
         <button id="confirmBtn" class="btn-primary">Haan, save karo</button>
         <button id="cancelBtn" class="btn-ghost">Nahi</button>
       </div>
-    </section>
+    </div>
+  </div>
 
-    <!-- ===================== BALANCE CARD (shown for queries) ===================== -->
-    <section class="card balance-card hidden" id="balanceCard" aria-label="Balance result">
-      <h2 id="balanceTitle">Balance</h2>
-      <p class="balance-amount" id="balanceAmount">–</p>
-      <p class="balance-reply" id="balanceReply"></p>
-    </section>
-
-    <!-- ===================== CUSTOMERS PANEL ===================== -->
-    <section class="card" aria-label="Customers">
-      <h2>Customers</h2>
-      <div id="customersList" class="customers-list">
-        <p class="empty">Loading…</p>
+  <!-- ===================== CUSTOMER DETAIL MODAL ===================== -->
+  <div id="custModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="custModalTitle">
+    <div class="backdrop" data-close="cust"></div>
+    <div class="sheet">
+      <div class="sheet-head">
+        <div class="avatar" id="cmAvatar">R</div>
+        <div class="sheet-title">
+          <h2 id="custModalTitle">History</h2>
+          <span class="cm-balance" id="cmBalance"></span>
+        </div>
+        <button class="icon-btn cm-close" id="custClose" aria-label="Close">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+        </button>
       </div>
-      <!-- Selected customer's history -->
-      <div id="historyBox" class="history-box hidden">
-        <h3 id="historyTitle">History</h3>
-        <ul id="historyList" class="history-list"></ul>
-      </div>
-    </section>
+      <div id="custTimeline" class="timeline"></div>
+      <button id="reminderBtn" class="btn-ghost reminder" disabled
+              title="Coming soon: WhatsApp reminder">Send reminder</button>
+    </div>
+  </div>
 
-    <!-- ===================== LEDGER TABLE ===================== -->
-    <section class="card" aria-label="Ledger">
-      <h2>Ledger <span class="muted">(latest first)</span></h2>
-      <table class="ledger-table">
-        <thead>
-          <tr><th>Customer</th><th>Item</th><th>Type</th><th class="num">Amount</th></tr>
-        </thead>
-        <tbody id="ledgerBody">
-          <tr><td colspan="4" class="empty">Loading…</td></tr>
-        </tbody>
-      </table>
-    </section>
-  </main>
-
-  <footer class="app-footer">
-    <p>Bolbahi · Day 2 frontend · <a href="/docs">API docs</a></p>
-  </footer>
-
-  <!-- Toast notifications (success / error) -->
+  <!-- Toast + live region -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
   <script src="/static/app.js"></script>

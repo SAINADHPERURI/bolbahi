@@ -49,7 +49,7 @@ def test_index_page(client):
 
 def test_static_assets_served(client):
     # The frontend's CSS and JS must be reachable for the page to work.
-    css = client.get("/static/style.css")
+    css = client.get("/static/styles.css")
     js = client.get("/static/app.js")
     assert css.status_code == 200
     assert js.status_code == 200
