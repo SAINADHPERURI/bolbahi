@@ -47,7 +47,7 @@ pip install -r requirements.txt
 pytest -q
 ```
 
-All parser and API tests pass (50 tests).
+All parser, API, native-script, and i18n tests pass (220 tests).
 
 ---
 
@@ -126,9 +126,14 @@ bolbahi/
     static/
       index.html       # single-page frontend (mobile-first)
       styles.css       # Digital Khata design system (tokens, themes)
+      i18n.js          # en / hi / te dictionary + t() + completeness check
+      voice.js         # speech output: voice picking, number-to-words, queue
       app.js           # voice + typed flow, confirm sheet, panels
   tests/
     test_parser.py     # 40 parser cases
+    test_natural.py    # 92-sentence natural-language corpus
+    test_native.py     # Devanagari / Telugu native-script cases
+    test_i18n.py       # dictionary key-parity + placeholder checks
     test_api.py        # API flow + summary + static-asset tests
   Dockerfile
   docker-compose.yml
@@ -159,6 +164,15 @@ bolbahi/
 - Works best in **Chrome/Edge**. If the mic is unavailable (Firefox, denied
   permission, no HTTPS), the app shows a clear message and the **typed input
   keeps working** fully.
+
+### Languages (English / Hindi / Telugu)
+- A language selector in the top bar switches the whole UI, voice input
+  language, and spoken replies between **English**, **Hindi (Devanagari)**, and
+  **Telugu (Telugu script)**. Choice is remembered in `localStorage`.
+- Spoken replies pick the best installed voice for the language and convert
+  amounts to natural words (e.g. "one hundred fifty rupees" / "ek sau pachaas
+  rupaye" / "noota yabbai rupayalu"). If a device has no voice for the
+  chosen language, the text is still shown.
 
 ---
 
