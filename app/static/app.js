@@ -37,6 +37,10 @@ const els = {
   custModal: $("custModal"), cmAvatar: $("cmAvatar"), custModalTitle: $("custModalTitle"),
   cmBalance: $("cmBalance"), custClose: $("custClose"), custTimeline: $("custTimeline"),
   reminderBtn: $("reminderBtn"), toast: $("toast"),
+  understood: $("understood"), uChips: $("uChips"), uReply: $("uReply"), uSource: $("uSource"),
+  recentList: $("recentList"),
+  ppRing: $("ppRing"), ppRate: $("ppRate"), ppStatus: $("ppStatus"),
+  ppActive: $("ppActive"), ppEntries: $("ppEntries"), ppDays: $("ppDays"),
 };
 
 const CHIPS = {
@@ -61,8 +65,8 @@ const HINTS = {
   "te-IN": "Nokandi cheppandi: Ramu ko 2 kilo chawal, 150 udhaar",
   "en-IN": "Tap and say: Ramu ko 2 kilo chawal, 150 udhaar",
 };
-const AVATAR_COLORS = ["#0F766E", "#B45309", "#7C3AED", "#BE123C",
-  "#0369A1", "#15803D", "#C2410C", "#A21CAF"];
+// 6 brand-compatible hues: teal, saffron, indigo, rose, olive, slate.
+const AVATAR_COLORS = ["#0F766E", "#F59E0B", "#4F46E5", "#E11D48", "#65A30D", "#475569"];
 
 // ---------- 2. HELPERS ----------
 async function api(path, options) {
@@ -199,16 +203,39 @@ async function handleUtterance(text) {
       body: JSON.stringify({ text }),
     });
     if (p.intent === "balance_query") { await runQuery(text); setMicState("idle"); return; }
-    if (p.intent === "unknown" || p.confidence < 0.4) {
+    if (p.intent === "unknown") {
       setStatus("Samajh nahi aaya, dobara boliye.", "error");
       speak("Samajh nahi aaya, dobara boliye.");
       els.typedInput.focus(); setMicState("idle"); return;
     }
+    renderUnderstood(p, "Haan ya nahi boliye — confirm karein.");
     showConfirm(p);
     setMicState("idle");
   } catch (err) {
     setStatus("Kuch galat ho gaya: " + err.message, "error"); setMicState("error");
   }
+}
+
+// "What I Understood" panel: extracted chips + source badge + reply text.
+function renderUnderstood(p, reply) {
+  els.uChips.textContent = "";
+  const add = (label, val, color) => {
+    if (val == null || val === "") return;
+    const c = document.createElement("span");
+    c.className = "u-chip";
+    if (color) c.style.color = color;
+    c.textContent = label + ": " + val;
+    els.uChips.appendChild(c);
+  };
+  add("Customer", p.customer);
+  add("Amount", p.amount != null ? "₹" + p.amount : null);
+  const typeLabel = p.intent === "add_payment" ? "Payment" : (p.intent === "add_credit" ? "Credit" : p.intent);
+  add("Type", typeLabel);
+  if (p.item) add("Item", p.item);
+  if (p.quantity) add("Qty", p.quantity);
+  els.uSource.textContent = "Rules";
+  els.uReply.textContent = reply || "";
+  els.understood.classList.remove("hidden");
 }
 
 // ---------- 7. CONFIRM SHEET ----------
@@ -230,7 +257,7 @@ function showConfirm(p) {
   els.sourceBadge.textContent = "Rules";
   const conf = Math.round((p.confidence || 0) * 100);
   els.confBar.style.width = conf + "%";
-  els.confHint.textContent = conf < 50 ? "Please check — kam confidence hai" : "";
+  els.confHint.textContent = conf < 70 ? "Please check — kam confidence hai" : "";
   openModal(els.confirmModal);
   const kind = state.pendingType === "payment" ? "payment" : "udhaar";
   speak(`${p.customer || ""}, ${p.amount != null ? p.amount : ""} rupaye ${kind}. Sahi hai?`);
@@ -282,6 +309,7 @@ async function runQuery(text) {
       setStatus("Samajh nahi aaya, dobara boliye.", "error");
       speak("Samajh nahi aaya, dobara boliye."); return;
     }
+    renderUnderstood({ intent: "balance_query", customer: q.customer }, q.spoken_reply);
     toast(q.spoken_reply);
     setStatus(q.spoken_reply, "ok");
     speak(q.spoken_reply);
@@ -345,13 +373,14 @@ function handleSpokenConfirmation(text) {
 }
 
 // ---------- 10. SUMMARY (count-up) ----------
-function countUp(el, to) {
-  const from = parseInt(el.textContent, 10) || 0;
-  if (reduceMotion || from === to) { el.textContent = to; return; }
+function countUp(el, to, prefix) {
+  const from = parseInt(el.textContent.replace(/[^0-9]/g, ""), 10) || 0;
+  const render = (v) => { el.textContent = (prefix || "") + v; };
+  if (reduceMotion || from === to) { render(to); return; }
   const start = performance.now(), dur = 600;
   const step = (now) => {
     const p = Math.min(1, (now - start) / dur);
-    el.textContent = Math.round(from + (to - from) * (1 - Math.pow(1 - p, 3)));
+    render(Math.round(from + (to - from) * (1 - Math.pow(1 - p, 3))));
     if (p < 1) requestAnimationFrame(step);
   };
   requestAnimationFrame(step);
@@ -359,9 +388,51 @@ function countUp(el, to) {
 async function refreshStats() {
   try {
     const s = await api("/api/summary");
-    countUp(els.statOutstanding, s.total_outstanding);
+    countUp(els.statOutstanding, s.total_outstanding, "₹");
     countUp(els.statCustomers, s.customer_count);
     countUp(els.statToday, s.entries_today);
+  } catch (_) {}
+}
+
+// ---------- 10b. CREDIT PASSPORT ----------
+async function refreshPassport() {
+  try {
+    const p = await api("/api/passport");
+    els.ppRate.textContent = p.repayment_rate + "%";
+    els.ppStatus.textContent = p.status;
+    els.ppActive.textContent = p.active_customers;
+    els.ppEntries.textContent = p.total_entries;
+    els.ppDays.textContent = p.days_active;
+    // circular progress ring (r=52 => circumference ~ 326.7)
+    const circ = 2 * Math.PI * 52;
+    els.ppRing.style.strokeDasharray = circ.toFixed(1);
+    els.ppRing.style.strokeDashoffset = (circ * (1 - p.repayment_rate / 100)).toFixed(1);
+  } catch (_) {}
+}
+
+// ---------- 10c. RECENT ACTIVITY (mini list in the voice stage) ----------
+async function refreshRecent() {
+  try {
+    const rows = await api("/api/ledger");
+    els.recentList.textContent = "";
+    if (!rows.length) {
+      const p = document.createElement("p"); p.className = "recent-empty";
+      p.textContent = "Abhi khaali hai."; els.recentList.appendChild(p); return;
+    }
+    for (const r of rows.slice(0, 4)) {
+      const row = document.createElement("div"); row.className = "recent-row";
+      const ic = document.createElement("span"); ic.className = "led-ic " + r.type;
+      ic.innerHTML = r.type === "credit"
+        ? '<svg viewBox="0 0 24 24" width="16" height="16" fill="none"><path d="M12 19V5M6 11l6-6 6 6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+        : '<svg viewBox="0 0 24 24" width="16" height="16" fill="none"><path d="M12 5v14M6 13l6 6 6-6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+      const meta = document.createElement("div"); meta.className = "recent-meta";
+      meta.textContent = r.customer + (r.item ? " · " + r.item : "");
+      const amt = document.createElement("span");
+      amt.className = "recent-amt " + r.type;
+      amt.textContent = r.type === "credit" ? "₹" + r.amount + " udhaar" : "₹" + r.amount + " mila";
+      row.appendChild(ic); row.appendChild(meta); row.appendChild(amt);
+      els.recentList.appendChild(row);
+    }
   } catch (_) {}
 }
 
@@ -428,7 +499,7 @@ async function showCustomer(name) {
       meta.textContent = (t.item ? t.item + " · " : "") + t.type + " · " + relDay(t.created_at);
       const amt = document.createElement("span");
       amt.className = "tl-amt"; amt.style.color = t.type === "credit" ? "var(--owe)" : "var(--paid)";
-      amt.textContent = (t.type === "credit" ? "+" : "−") + t.amount;
+      amt.textContent = t.type === "credit" ? "₹" + t.amount + " udhaar" : "₹" + t.amount + " mila";
       row.appendChild(dot); row.appendChild(meta); row.appendChild(amt);
       els.custTimeline.appendChild(row);
     }
@@ -470,7 +541,7 @@ function ledgerRow(r) {
   meta.appendChild(title); meta.appendChild(sub);
   const amt = document.createElement("div");
   amt.className = "led-amt " + r.type;
-  amt.textContent = (r.type === "credit" ? "+" : "−") + "₹" + r.amount;
+  amt.textContent = r.type === "credit" ? "₹" + r.amount + " udhaar" : "₹" + r.amount + " mila";
   row.appendChild(ic); row.appendChild(meta); row.appendChild(amt);
   return row;
 }
@@ -495,7 +566,9 @@ async function undoLast() {
     await refreshAll();
   } catch (err) { toast("Undo fail: " + err.message, "error"); }
 }
-async function refreshAll() { await Promise.all([refreshStats(), refreshCustomers(), refreshLedger()]); }
+async function refreshAll() {
+  await Promise.all([refreshStats(), refreshPassport(), refreshCustomers(), refreshLedger(), refreshRecent()]);
+}
 
 // ---------- 13. EVENTS ----------
 els.micBtn.addEventListener("click", toggleMic);

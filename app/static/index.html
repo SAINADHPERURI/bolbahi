@@ -72,6 +72,16 @@
         <span class="placeholder" id="transcriptPlaceholder">Aapki awaaz yahan dikhegi…</span>
       </div>
 
+      <!-- What I Understood panel (shown after each parse) -->
+      <div class="understood hidden" id="understood" aria-live="polite">
+        <div class="u-head">
+          <span class="u-title">What I understood</span>
+          <span class="source-badge" id="uSource">Rules</span>
+        </div>
+        <div class="u-chips" id="uChips"></div>
+        <p class="u-reply" id="uReply"></p>
+      </div>
+
       <p class="hero-hint" id="heroHint">Tap and say: <strong>Ramu ko 2 kilo chawal, 150 udhaar</strong></p>
 
       <!-- Example chips (filled by JS, language-aware) -->
@@ -88,6 +98,12 @@
         </button>
       </div>
       <p class="status-msg" id="statusMsg" role="status"></p>
+
+      <!-- Recent activity mini list (fills the tall stage) -->
+      <div class="recent">
+        <h3 class="recent-title">Recent activity</h3>
+        <div id="recentList" class="recent-list"></div>
+      </div>
     </section>
 
     <!-- ---------- RIGHT: CONTENT ---------- -->
@@ -114,6 +130,30 @@
           </span>
           <span class="stat-value" id="statToday">0</span>
           <span class="stat-label">Aaj ke entries</span>
+        </div>
+      </section>
+
+      <!-- Credit Passport -->
+      <section class="passport" aria-label="Credit passport">
+        <div class="pp-ring">
+          <svg viewBox="0 0 120 120" width="120" height="120" aria-hidden="true">
+            <circle cx="60" cy="60" r="52" class="pp-track" />
+            <circle cx="60" cy="60" r="52" class="pp-fill" id="ppRing" />
+          </svg>
+          <div class="pp-center">
+            <span class="pp-rate" id="ppRate">0%</span>
+            <span class="pp-sub">repayment</span>
+          </div>
+        </div>
+        <div class="pp-body">
+          <h2>Credit Passport <span class="pp-status" id="ppStatus">Building history</span></h2>
+          <div class="pp-stats">
+            <div class="pp-stat"><span class="pp-num" id="ppActive">0</span><span class="pp-lbl">active</span></div>
+            <div class="pp-stat"><span class="pp-num" id="ppEntries">0</span><span class="pp-lbl">entries</span></div>
+            <div class="pp-stat"><span class="pp-num" id="ppDays">0</span><span class="pp-lbl">days</span></div>
+          </div>
+          <button id="shareBtn" class="btn-ghost pp-share" disabled
+                  title="Coming soon">Share with lender (coming soon)</button>
         </div>
       </section>
 

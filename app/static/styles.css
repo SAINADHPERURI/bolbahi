@@ -111,7 +111,7 @@ h1, h2, h3 { font-weight: 700; letter-spacing: -.01em; margin: 0; }
 }
 @media (min-width: 1024px) {
   .app { grid-template-columns: 380px 1fr; align-items: start; }
-  .voice-stage { position: sticky; top: var(--s4); }
+  .voice-stage { position: sticky; top: var(--s4); min-height: 640px; }
 }
 .content { display: flex; flex-direction: column; gap: var(--s6); min-width: 0; }
 
@@ -127,7 +127,7 @@ h1, h2, h3 { font-weight: 700; letter-spacing: -.01em; margin: 0; }
 .mic-btn {
   position: relative; width: 120px; height: 120px; border-radius: 50%;
   border: none; cursor: pointer; color: #fff;
-  background: linear-gradient(135deg, var(--brand), var(--accent));
+  background: var(--brand);
   display: grid; place-items: center;
   box-shadow: var(--sh-2);
   transition: transform .15s ease;
@@ -408,6 +408,58 @@ h1, h2, h3 { font-weight: 700; letter-spacing: -.01em; margin: 0; }
 .reveal:nth-child(3) { animation-delay: .1s; }
 @keyframes rise { from { transform: translateY(10px); opacity: 0; } to { transform: none; opacity: 1; } }
 
+/* ---------- 12b. WHAT I UNDERSTOOD ---------- */
+.understood {
+  width: 100%; background: var(--surface-2); border: 1px solid var(--line);
+  border-radius: var(--radius-card); padding: var(--s3) var(--s4);
+}
+.u-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--s2); }
+.u-title { font-size: .9rem; font-weight: 700; color: var(--ink-soft); text-transform: uppercase; letter-spacing: .03em; }
+.u-chips { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.u-chip { background: var(--surface); border: 1px solid var(--line);
+  border-radius: var(--radius-pill); padding: var(--s1) var(--s3); font-size: .9rem; font-weight: 600; }
+.u-reply { margin: var(--s2) 0 0; font-size: .92rem; color: var(--ink-soft); }
+
+/* ---------- 12c. RECENT ACTIVITY ---------- */
+.recent { width: 100%; margin-top: auto; }
+.recent-title { font-size: .9rem; color: var(--ink-soft); text-transform: uppercase;
+  letter-spacing: .03em; margin-bottom: var(--s2); }
+.recent-list { display: flex; flex-direction: column; gap: var(--s1); }
+.recent-row { display: flex; align-items: center; gap: var(--s2);
+  padding: var(--s2); border-radius: var(--radius-input); }
+.recent-row .led-ic { width: 30px; height: 30px; }
+.recent-meta { flex: 1; min-width: 0; font-size: .9rem; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis; }
+.recent-amt { font-size: .9rem; font-weight: 700; white-space: nowrap; }
+.recent-amt.credit { color: var(--owe); }
+.recent-amt.payment { color: var(--paid); }
+.recent-empty { color: var(--ink-soft); font-size: .9rem; }
+
+/* ---------- 12d. CREDIT PASSPORT ---------- */
+.passport {
+  display: flex; gap: var(--s6); align-items: center;
+  background: var(--surface); border: 1px solid var(--line);
+  border-radius: var(--radius-card); padding: var(--s6); box-shadow: var(--sh-1);
+}
+.pp-ring { position: relative; flex: 0 0 auto; }
+.pp-ring svg { display: block; }
+.pp-track { fill: none; stroke: var(--surface-2); stroke-width: 10; }
+.pp-fill { fill: none; stroke: var(--brand); stroke-width: 10; stroke-linecap: round;
+  transition: stroke-dashoffset .8s ease; }
+.pp-center { position: absolute; inset: 0; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; }
+.pp-rate { font-size: 1.4rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.pp-sub { font-size: .78rem; color: var(--ink-soft); }
+.pp-body { flex: 1; min-width: 0; }
+.pp-body h2 { font-size: 1.1rem; display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; }
+.pp-status { font-size: .78rem; font-weight: 700; color: var(--brand);
+  background: rgba(15,118,110,.12); padding: 2px var(--s2); border-radius: var(--radius-pill); }
+.pp-stats { display: flex; gap: var(--s6); margin: var(--s3) 0; }
+.pp-stat { display: flex; flex-direction: column; }
+.pp-num { font-size: 1.2rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.pp-lbl { font-size: .82rem; color: var(--ink-soft); }
+.pp-share { width: 100%; margin-top: var(--s2); }
+
 /* ---------- 13. RESPONSIVE ---------- */
 @media (max-width: 1023px) {
   .summary { gap: var(--s2); }
@@ -430,6 +482,9 @@ h1, h2, h3 { font-weight: 700; letter-spacing: -.01em; margin: 0; }
   .summary { grid-template-columns: 1fr 1fr 1fr; }
   .stat { padding: var(--s3); }
   .stat-value { font-size: 1.3rem; }
+  .passport { flex-direction: column; text-align: center; gap: var(--s4); }
+  .pp-body h2 { justify-content: center; }
+  .pp-stats { justify-content: center; }
   /* confirm + customer sheets become bottom sheets */
   .modal { align-items: flex-end; }
   .sheet { max-width: none; border-radius: var(--radius-card) var(--radius-card) 0 0;
