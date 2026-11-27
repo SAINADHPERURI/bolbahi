@@ -33,7 +33,7 @@ const els = {
   confirmModal: $("confirmModal"), cfAvatar: $("cfAvatar"), sourceBadge: $("sourceBadge"),
   cfCustomer: $("cfCustomer"), typeCredit: $("typeCredit"), typePayment: $("typePayment"),
   cfAmount: $("cfAmount"), cfItem: $("cfItem"), cfQuantity: $("cfQuantity"),
-  confBar: $("confBar"), confHint: $("confHint"),
+  confBar: $("confBar"), confHint: $("confHint"), cfHint: $("cfHint"),
   confirmBtn: $("confirmBtn"), cancelBtn: $("cancelBtn"),
   custModal: $("custModal"), cmAvatar: $("cmAvatar"), custModalTitle: $("custModalTitle"),
   cmBalance: $("cmBalance"), custClose: $("custClose"), custTimeline: $("custTimeline"),
@@ -236,6 +236,26 @@ function renderUnderstood(p, reply) {
 }
 
 // ---------- 7. CONFIRM SHEET ----------
+// Words that are never a valid customer name (currency / direction / fillers).
+const INVALID_NAMES = new Set([
+  "rs", "rupee", "rupees", "rupaye", "rupayalu", "credit", "payment", "udhaar",
+  "udhar", "baaki", "baki", "balance", "due", "loan", "cash", "the", "a", "an",
+  "ko", "ne", "ka", "ki", "ke", "to", "from", "for", "diya", "diye", "liya",
+  "took", "paid", "gave", "give", "take", "pay", "how", "much", "what",
+]);
+function isInvalidName(name) {
+  const n = name.trim().toLowerCase();
+  if (!n) return true;
+  if (/^\d+$/.test(n)) return true;          // pure number
+  if (INVALID_NAMES.has(n)) return true;
+  return false;
+}
+function validateConfirm() {
+  const invalid = isInvalidName(els.cfCustomer.value);
+  els.confirmBtn.disabled = state.saving || invalid;
+  els.cfHint.textContent = invalid ? tr("save_need_name") : "";
+  els.cfHint.classList.toggle("show", invalid);
+}
 function setType(t) {
   state.pendingType = t;
   els.typeCredit.setAttribute("aria-pressed", t === "credit");
@@ -243,7 +263,6 @@ function setType(t) {
 }
 function showConfirm(p) {
   state.pending = p; state.saving = false;
-  els.confirmBtn.disabled = false;
   els.cfCustomer.value = p.customer || "";
   els.cfAmount.value = p.amount != null ? p.amount : "";
   els.cfItem.value = p.item || "";
@@ -255,6 +274,7 @@ function showConfirm(p) {
   const conf = Math.round((p.confidence || 0) * 100);
   els.confBar.style.width = conf + "%";
   els.confHint.textContent = conf < 70 ? tr("conf_check") : "";
+  validateConfirm();
   openModal(els.confirmModal);
   const spokenType = state.pendingType === "payment" ? tr("type_payment") : tr("amt_udhaar");
   speak(tr("confirm_spoken", {
@@ -265,15 +285,20 @@ function showConfirm(p) {
   els.cfCustomer.focus();
 }
 function openModal(m) { m.classList.remove("hidden"); }
+function closeConfirm() {
+  closeModal(els.confirmModal);
+  els.micBtn.focus();
+}
 function closeModal(m) { m.classList.add("hidden"); }
 
 async function confirmSave() {
   if (state.saving || !state.pending) return;
   const customer = els.cfCustomer.value.trim();
   const amount = parseInt(els.cfAmount.value, 10);
-  if (!customer) { setStatus(tr("err_name"), "error"); return; }
+  if (isInvalidName(customer)) { setStatus(tr("err_name"), "error"); validateConfirm(); return; }
   if (isNaN(amount) || amount < 0) { setStatus(tr("err_amount"), "error"); return; }
   state.saving = true; els.confirmBtn.disabled = true;
+  els.cfHint.classList.remove("show");
   setStatus(tr("status_saving"));
   try {
     const entry = await api("/api/entries", {
@@ -293,15 +318,25 @@ async function confirmSave() {
     } else {
       speak(entry.spoken_reply || tr("status_saved"));
     }
-    closeModal(els.confirmModal);
+    closeConfirm();
     state.pending = null;
+    state.saving = false;
     showUndo(entry.id);
     await refreshAll();
+    highlightRow(entry.id);
   } catch (err) {
     setStatus(tr("toast_save_fail", { err: err.message }), "error");
     toast(tr("toast_save_fail", { err: err.message }), "error");
-    state.saving = false; els.confirmBtn.disabled = false;
+    state.saving = false; validateConfirm();
   }
+}
+
+// Briefly highlight the just-saved row in the ledger and recent list.
+function highlightRow(id) {
+  document.querySelectorAll(`[data-id="${id}"]`).forEach((el) => {
+    el.classList.add("flash");
+    setTimeout(() => el.classList.remove("flash"), 1200);
+  });
 }
 
 // ---------- 8. BALANCE QUERY ----------
@@ -432,6 +467,7 @@ async function refreshRecent() {
     }
     for (const r of rows.slice(0, 4)) {
       const row = document.createElement("div"); row.className = "recent-row";
+      row.dataset.id = r.id;
       const ic = document.createElement("span"); ic.className = "led-ic " + r.type;
       ic.innerHTML = r.type === "credit"
         ? '<svg viewBox="0 0 24 24" width="16" height="16" fill="none"><path d="M12 19V5M6 11l6-6 6 6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>'
@@ -543,6 +579,7 @@ async function refreshLedger() {
 }
 function ledgerRow(r) {
   const row = document.createElement("div"); row.className = "led-row";
+  row.dataset.id = r.id;
   const ic = document.createElement("span"); ic.className = "led-ic " + r.type;
   ic.innerHTML = r.type === "credit"
     ? '<svg viewBox="0 0 24 24" width="18" height="18" fill="none"><path d="M12 19V5M6 11l6-6 6 6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>'
@@ -597,14 +634,15 @@ els.chips.addEventListener("click", (e) => {
 els.typeCredit.addEventListener("click", () => setType("credit"));
 els.typePayment.addEventListener("click", () => setType("payment"));
 els.confirmBtn.addEventListener("click", confirmSave);
-els.cancelBtn.addEventListener("click", () => { closeModal(els.confirmModal); setStatus(tr("status_cancel"), ""); speak(tr("voice_cancel")); });
+els.cfCustomer.addEventListener("input", validateConfirm);
+els.cancelBtn.addEventListener("click", () => { closeConfirm(); setStatus(tr("status_cancel"), ""); speak(tr("voice_cancel")); });
 els.undoBtn.addEventListener("click", undoLast);
 els.custClose.addEventListener("click", () => closeModal(els.custModal));
 els.custSearch.addEventListener("input", filterCustomers);
-document.querySelectorAll('[data-close="confirm"]').forEach((b) => b.addEventListener("click", () => closeModal(els.confirmModal)));
+document.querySelectorAll('[data-close="confirm"]').forEach((b) => b.addEventListener("click", closeConfirm));
 document.querySelectorAll('[data-close="cust"]').forEach((b) => b.addEventListener("click", () => closeModal(els.custModal)));
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") { closeModal(els.confirmModal); closeModal(els.custModal); }
+  if (e.key === "Escape") { closeConfirm(); closeModal(els.custModal); }
 });
 function filterCustomers() {
   const q = els.custSearch.value.trim().toLowerCase();
