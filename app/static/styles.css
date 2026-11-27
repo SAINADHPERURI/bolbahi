@@ -117,15 +117,53 @@ html[lang="hi"] body, html[lang="te"] body { line-height: 1.7; }
 
 /* ---------- 5. LAYOUT ---------- */
 .app {
-  max-width: 1180px; margin: 0 auto; width: 100%;
+  max-width: none; margin: 0; width: 100%;
   display: grid; grid-template-columns: 1fr; gap: var(--s6);
-  padding: var(--s4) var(--s4) var(--s12);
+  padding: 0 0 var(--s12);
 }
 @media (min-width: 1024px) {
   .app { grid-template-columns: 380px 1fr; align-items: start; }
   .voice-stage { position: sticky; top: var(--s4); min-height: 640px; }
 }
 .content { display: flex; flex-direction: column; gap: var(--s6); min-width: 0; }
+
+/* ---------- 5b. SHELL + SIDEBAR NAVIGATION ---------- */
+.shell {
+  max-width: 1280px; margin: 0 auto; width: 100%;
+  display: grid; grid-template-columns: 300px minmax(0, 1fr);
+  gap: var(--s6); padding: var(--s4) var(--s4) var(--s12);
+}
+.sidebar {
+  position: sticky; top: var(--s4); align-self: start;
+  display: flex; flex-direction: column; gap: var(--s4);
+  max-height: calc(100vh - 2 * var(--s4)); overflow-y: auto;
+  padding-right: var(--s2);
+}
+.side-head { display: flex; align-items: center; justify-content: space-between; }
+.side-title {
+  font-weight: 700; font-size: .8rem; color: var(--ink-soft);
+  text-transform: uppercase; letter-spacing: .05em;
+}
+.side-close { display: none; }
+.side-nav { display: flex; flex-direction: column; gap: 2px; }
+.side-link {
+  text-align: left; background: none; border: none; cursor: pointer;
+  padding: var(--s2) var(--s3); border-radius: 10px;
+  font-weight: 600; font-size: .95rem; color: var(--ink-soft);
+}
+.side-link:hover { background: var(--surface-2); color: var(--ink); }
+.side-link.active { background: var(--brand-soft); color: var(--brand); }
+.side-data { display: flex; flex-direction: column; gap: var(--s2); margin-top: auto; }
+.side-data .danger { color: var(--owe); }
+.sidebar .passport { flex-direction: column; text-align: center; gap: var(--s4); }
+.sidebar .pp-body h2 { justify-content: center; }
+.sidebar .pp-stats { justify-content: center; gap: var(--s4); flex-wrap: wrap; }
+.sidebar .pp-share, .sidebar .side-data .btn-ghost { width: 100%; }
+.side-backdrop {
+  position: fixed; inset: 0; background: var(--backdrop); z-index: 65;
+  animation: fade .2s ease;
+}
+.menu-btn { display: none; }
 
 /* ---------- 6. VOICE STAGE ---------- */
 .voice-stage {
@@ -546,6 +584,19 @@ html[lang="hi"] body, html[lang="te"] body { line-height: 1.7; }
 .stat-value, .led-amt { font-variant-numeric: tabular-nums; }
 
 /* ---------- 13. RESPONSIVE ---------- */
+@media (max-width: 1199px) {
+  .shell { grid-template-columns: 1fr; }
+  .menu-btn { display: grid; }
+  .sidebar {
+    position: fixed; top: 0; left: 0; bottom: 0; width: min(86vw, 320px);
+    z-index: 70; background: var(--surface); border-right: 1px solid var(--line);
+    box-shadow: var(--sh-2); transform: translateX(-100%);
+    transition: transform .25s ease; max-height: none; padding: var(--s4);
+    overflow-y: auto;
+  }
+  .sidebar.open { transform: none; }
+  .side-close { display: grid; }
+}
 @media (max-width: 1023px) {
   .summary { gap: var(--s2); }
 }

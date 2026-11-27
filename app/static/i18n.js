@@ -122,7 +122,9 @@ window.I18N = (function () {
       "chart_payment": "Received",
       "save_need_name": "Enter or say the customer's name to save.",
       "clear_transcript": "Clear",
-      "send_reminder": "Send reminder"
+      "send_reminder": "Send reminder",
+      "insights_title": "Insights",
+      "nav_dashboard": "Dashboard"
     },
     "hi": {
       "brand": "Bolbahi",
@@ -238,7 +240,9 @@ window.I18N = (function () {
       "chart_payment": "प्राप्त",
       "save_need_name": "सेव करने के लिए ग्राहक का नाम बताइए।",
       "clear_transcript": "साफ़ करें",
-      "send_reminder": "रिमाइंडर भेजें"
+      "send_reminder": "रिमाइंडर भेजें",
+      "insights_title": "अंतर्दृष्टि",
+      "nav_dashboard": "डैशबोर्ड"
     },
     "te": {
       "brand": "Bolbahi",
@@ -354,7 +358,9 @@ window.I18N = (function () {
       "chart_payment": "పొందారు",
       "save_need_name": "సేవ్ చేయడానికి కస్టమర్ పేరు చెప్పండి.",
       "clear_transcript": "క్లియర్ చేయి",
-      "send_reminder": "రిమైండర్ పంపు"
+      "send_reminder": "రిమైండర్ పంపు",
+      "insights_title": "అంతర్దृष్టి",
+      "nav_dashboard": "డాష్‌బోర్డ్"
     }
   };
 

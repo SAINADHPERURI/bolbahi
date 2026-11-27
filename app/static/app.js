@@ -43,7 +43,8 @@ const els = {
   recentList: $("recentList"),
   ppRing: $("ppRing"), ppRate: $("ppRate"), ppStatus: $("ppStatus"),
   ppActive: $("ppActive"), ppEntries: $("ppEntries"), ppDays: $("ppDays"),
-  menuBtn: $("menuBtn"), menuPopover: $("menuPopover"),
+  menuBtn: $("menuBtn"), sidebar: $("sidebar"), sideClose: $("sideClose"),
+  sideBackdrop: $("sideBackdrop"),
   loadDemoBtn: $("loadDemoBtn"), resetBtn: $("resetBtn"), chart: $("chart"),
 };
 
@@ -106,7 +107,8 @@ async function api(path, options) {
 }
 function setStatus(msg, kind) {
   els.statusMsg.textContent = msg || "";
-  els.statusMsg.className = "status-msg" + (kind ? " " + kind : "") + (msg ? " loading" : "");
+  const loading = !!msg && !kind;   // spinner only for neutral progress
+  els.statusMsg.className = "status-msg" + (kind ? " " + kind : "") + (loading ? " loading" : "");
 }
 let toastTimer = null;
 function toast(msg, kind) {
@@ -326,8 +328,9 @@ function showConfirm(p) {
 }
 function openModal(m) { m.classList.remove("hidden"); }
 function closeConfirm() {
+  const wasOpen = !els.confirmModal.classList.contains("hidden");
   closeModal(els.confirmModal);
-  els.micBtn.focus();
+  if (wasOpen) els.micBtn.focus();
 }
 function closeModal(m) { m.classList.add("hidden"); }
 
@@ -454,7 +457,7 @@ function toggleMic() {
 }
 function handleSpokenConfirmation(text) {
   const t = text.toLowerCase();
-  const yes = ["haan", "ha", "yes", "sahi", "ok", "theek", "thik", "save", "karo", "kar do", "हाँ", "अवस", "అవును", "సరే"];
+  const yes = ["haan", "ha", "yes", "sahi", "ok", "theek", "thik", "save", "karo", "kar do", "हाँ", "అవును", "సరే"];
   const no = ["nahi", "nahin", "no", "cancel", "ruko", "rehne", "नहीं", "కాదు", "రద్దు"];
   if (yes.some((w) => t.includes(w))) { setStatus(tr("voice_yes"), "ok"); confirmSave(); }
   else if (no.some((w) => t.includes(w))) {
@@ -489,7 +492,9 @@ async function refreshPassport() {
   try {
     const p = await api("/api/passport");
     els.ppRate.textContent = p.repayment_rate + "%";
-    els.ppStatus.textContent = p.status;
+    const statusKey = p.status === "Lender-ready" ? "status_lender"
+      : p.status === "Almost ready" ? "status_almost" : "status_building";
+    els.ppStatus.textContent = tr(statusKey);
     els.ppActive.textContent = fmt(p.active_customers);
     els.ppEntries.textContent = fmt(p.total_entries);
     els.ppDays.textContent = fmt(p.days_active);
@@ -752,25 +757,37 @@ async function resetData() {
     await refreshAll();
   } catch (err) { toast(tr("reset_fail", { err: err.message }), "error"); }
 }
-function closeMenu() {
-  els.menuPopover.classList.add("hidden");
+function openSidebar() {
+  els.sidebar.classList.add("open");
+  els.sideBackdrop.classList.remove("hidden");
+  els.menuBtn.setAttribute("aria-expanded", "true");
+}
+function closeSidebar() {
+  els.sidebar.classList.remove("open");
+  els.sideBackdrop.classList.add("hidden");
   els.menuBtn.setAttribute("aria-expanded", "false");
+}
+function toggleSidebar() {
+  if (els.sidebar.classList.contains("open")) closeSidebar(); else openSidebar();
 }
 
 // ---------- 13. EVENTS ----------
 els.micBtn.addEventListener("click", toggleMic);
 els.clearTranscript.addEventListener("click", clearTranscript);
-els.menuBtn.addEventListener("click", (e) => {
-  e.stopPropagation();
-  const open = !els.menuPopover.classList.contains("hidden");
-  els.menuPopover.classList.toggle("hidden", open);
-  els.menuBtn.setAttribute("aria-expanded", String(!open));
+els.menuBtn.addEventListener("click", toggleSidebar);
+els.sideClose.addEventListener("click", closeSidebar);
+els.sideBackdrop.addEventListener("click", closeSidebar);
+document.querySelectorAll(".side-link").forEach((link) => {
+  link.addEventListener("click", () => {
+    document.querySelectorAll(".side-link").forEach((l) => l.classList.remove("active"));
+    link.classList.add("active");
+    const target = document.getElementById(link.dataset.target);
+    if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (window.matchMedia("(max-width: 1199px)").matches) closeSidebar();
+  });
 });
-els.loadDemoBtn.addEventListener("click", () => { closeMenu(); loadDemo(); });
-els.resetBtn.addEventListener("click", () => { closeMenu(); resetData(); });
-document.addEventListener("click", (e) => {
-  if (!e.target.closest(".menu")) closeMenu();
-});
+els.loadDemoBtn.addEventListener("click", () => { closeSidebar(); loadDemo(); });
+els.resetBtn.addEventListener("click", () => { closeSidebar(); resetData(); });
 els.sendBtn.addEventListener("click", () => { const v = els.typedInput.value; els.typedInput.value = ""; handleUtterance(v); });
 els.typedInput.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); els.sendBtn.click(); } });
 els.chips.addEventListener("click", (e) => {
@@ -788,7 +805,7 @@ els.custSearch.addEventListener("input", filterCustomers);
 document.querySelectorAll('[data-close="confirm"]').forEach((b) => b.addEventListener("click", closeConfirm));
 document.querySelectorAll('[data-close="cust"]').forEach((b) => b.addEventListener("click", () => closeModal(els.custModal)));
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") { closeConfirm(); closeModal(els.custModal); }
+  if (e.key === "Escape") { closeConfirm(); closeModal(els.custModal); closeSidebar(); }
 });
 function filterCustomers() {
   const q = els.custSearch.value.trim().toLowerCase();

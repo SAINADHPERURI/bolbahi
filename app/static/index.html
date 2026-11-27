@@ -37,18 +37,12 @@
           <option value="en-IN">English</option>
         </select>
       </label>
-      <!-- Data menu: load demo / reset -->
-      <div class="menu">
-        <button id="menuBtn" class="icon-btn" aria-label="Menu" aria-haspopup="true" aria-expanded="false" data-i18n-aria="aria_menu">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
-            <circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/>
-          </svg>
-        </button>
-        <div id="menuPopover" class="menu-pop hidden">
-          <button id="loadDemoBtn" class="menu-item" data-i18n="load_demo">Load demo data</button>
-          <button id="resetBtn" class="menu-item danger" data-i18n="reset">Reset</button>
-        </div>
-      </div>
+      <!-- Sidebar toggle (mobile / tablet) -->
+      <button id="menuBtn" class="icon-btn menu-btn" aria-label="Menu" aria-controls="sidebar" aria-expanded="false" data-i18n-aria="aria_menu">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+        </svg>
+      </button>
       <!-- Theme toggle -->
       <button id="themeToggle" class="icon-btn" aria-label="Toggle theme" aria-pressed="false" data-i18n-aria="theme_toggle">
         <svg class="ic-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" aria-hidden="true">
@@ -62,98 +56,24 @@
     </div>
   </header>
 
-  <!-- ===================== APP GRID ===================== -->
-  <main class="app">
-    <!-- ---------- LEFT: VOICE STAGE ---------- -->
-    <section class="voice-stage" aria-label="Voice stage">
-      <div class="mic-dock">
-        <button id="micBtn" class="mic-btn" aria-label="Tap to speak" aria-pressed="false" data-i18n-aria="mic_idle">
-          <span class="glow-ring" aria-hidden="true"></span>
-          <span class="rings" aria-hidden="true"><i></i><i></i><i></i></span>
-          <svg class="mic-ic" viewBox="0 0 24 24" width="40" height="40" fill="none" aria-hidden="true">
-            <rect x="9" y="3" width="6" height="12" rx="3" fill="currentColor"/>
-            <path d="M6 11a6 6 0 0 0 12 0M12 17v4M9 21h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-          </svg>
-          <span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
-          <svg class="arc" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46"/></svg>
-          <svg class="speaker-ic" viewBox="0 0 24 24" width="40" height="40" fill="none" aria-hidden="true">
-            <path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/>
-            <path class="spk-wave" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-          </svg>
-        </button>
-        <p class="mic-label" id="micLabel" data-i18n="mic_idle">Tap to speak</p>
+  <!-- ===================== SHELL: SIDEBAR + MAIN ===================== -->
+  <div class="shell">
+    <!-- ---------- SIDEBAR: secondary / insights ---------- -->
+    <aside class="sidebar" id="sidebar" aria-label="Insights">
+      <div class="side-head">
+        <span class="side-title" data-i18n="insights_title">Insights</span>
+        <button id="sideClose" class="icon-btn side-close" aria-label="Close" data-i18n-aria="aria_close">×</button>
       </div>
 
-      <!-- Live transcript (aria-live) -->
-      <div class="transcript" id="transcriptBox" aria-live="polite">
-        <span class="placeholder" id="transcriptPlaceholder" data-i18n="transcript_placeholder">Your speech will appear here...</span>
-        <span class="t-text" id="transcriptText"></span>
-        <button id="clearTranscript" class="t-clear hidden" aria-label="Clear" data-i18n-aria="aria_clear">×</button>
-      </div>
-
-      <!-- What I Understood panel (shown after each parse) -->
-      <div class="understood hidden" id="understood" aria-live="polite">
-        <div class="u-head">
-          <span class="u-title" data-i18n="understood_title">What I understood</span>
-          <span class="source-badge" id="uSource" data-i18n="source_rules">Rules</span>
-        </div>
-        <div class="u-chips" id="uChips"></div>
-        <p class="u-reply" id="uReply"></p>
-      </div>
-
-      <p class="hero-hint" id="heroHint">Tap and say: <strong>Ramu ko 2 kilo chawal, 150 udhaar</strong></p>
-
-      <!-- Example chips (filled by JS, language-aware) -->
-      <div class="chips" id="chips"></div>
-
-      <!-- Typed fallback -->
-      <div class="typed">
-        <input id="typedInput" type="text" placeholder="or type here…"
-               aria-label="Type an entry" autocomplete="off" data-i18n-ph="typed_placeholder" data-i18n-aria="aria_type_entry" />
-        <button id="sendBtn" class="send-btn" aria-label="Send" data-i18n-aria="send">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" aria-hidden="true">
-            <path d="M4 12l16-8-6 16-2-6-6-2z" fill="currentColor"/>
-          </svg>
-        </button>
-      </div>
-      <p class="status-msg" id="statusMsg" role="status"></p>
-
-      <!-- Recent activity mini list (fills the tall stage) -->
-      <div class="recent">
-        <h3 class="recent-title" data-i18n="recent_title">Recent activity</h3>
-        <div id="recentList" class="recent-list"></div>
-      </div>
-    </section>
-
-    <!-- ---------- RIGHT: CONTENT ---------- -->
-    <div class="content">
-      <!-- Summary strip -->
-      <section class="summary" id="statsStrip" aria-label="Shop summary">
-        <div class="stat">
-          <span class="stat-ic owe" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none"><path d="M12 19V5M6 11l6-6 6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          </span>
-          <span class="stat-value" id="statOutstanding">0</span>
-          <span class="stat-label" data-i18n="stat_outstanding">Total baaki</span>
-        </div>
-        <div class="stat">
-          <span class="stat-ic brand" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none"><circle cx="9" cy="8" r="3.2" stroke="currentColor" stroke-width="2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 6.5a3 3 0 0 1 0 5.8M18 20c0-2.5-1-4.5-3-5.6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-          </span>
-          <span class="stat-value" id="statCustomers">0</span>
-          <span class="stat-label" data-i18n="stat_customers">Customers</span>
-        </div>
-        <div class="stat">
-          <span class="stat-ic accent" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none"><rect x="4" y="5" width="16" height="16" rx="3" stroke="currentColor" stroke-width="2"/><path d="M4 9h16M8 3v4M16 3v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-          </span>
-          <span class="stat-value" id="statToday">0</span>
-          <span class="stat-label" data-i18n="stat_today">Aaj ke entries</span>
-        </div>
-      </section>
+      <nav class="side-nav" aria-label="Sections">
+        <button class="side-link active" data-target="main" data-i18n="nav_dashboard">Dashboard</button>
+        <button class="side-link" data-target="customersPanel" data-i18n="customers_title">Customers</button>
+        <button class="side-link" data-target="passportSection" data-i18n="passport_title">Credit Passport</button>
+        <button class="side-link" data-target="chartPanel" data-i18n="chart_title">Last 7 days</button>
+      </nav>
 
       <!-- Credit Passport -->
-      <section class="passport" aria-label="Credit passport">
+      <section class="passport" id="passportSection" aria-label="Credit passport">
         <div class="pp-ring">
           <svg viewBox="0 0 120 120" width="120" height="120" aria-hidden="true">
             <circle cx="60" cy="60" r="52" class="pp-track" />
@@ -178,7 +98,7 @@
       </section>
 
       <!-- 7-day mini chart -->
-      <section class="panel chart-panel" aria-label="Last 7 days">
+      <section class="panel chart-panel" id="chartPanel" aria-label="Last 7 days">
         <div class="panel-head">
           <h2 data-i18n="chart_title">Last 7 days</h2>
           <div class="chart-legend">
@@ -190,7 +110,7 @@
       </section>
 
       <!-- Customers -->
-      <section class="panel" aria-label="Customers">
+      <section class="panel" id="customersPanel" aria-label="Customers">
         <div class="panel-head">
           <h2 data-i18n="customers_title">Customers</h2>
           <input id="custSearch" class="search hidden" type="search"
@@ -199,19 +119,120 @@
         <div id="customersList" class="customers"></div>
       </section>
 
-      <!-- Ledger -->
-      <section class="panel" aria-label="Ledger">
-        <div class="panel-head">
-          <h2 data-i18n="ledger_title">Ledger</h2>
+      <!-- Data actions -->
+      <div class="side-data">
+        <button id="loadDemoBtn" class="btn-ghost" data-i18n="load_demo">Load demo data</button>
+        <button id="resetBtn" class="btn-ghost danger" data-i18n="reset">Reset</button>
+      </div>
+    </aside>
+
+    <!-- ---------- MAIN: critical dashboard ---------- -->
+    <main class="app" id="main">
+      <!-- VOICE STAGE -->
+      <section class="voice-stage" aria-label="Voice stage">
+        <div class="mic-dock">
+          <button id="micBtn" class="mic-btn" aria-label="Tap to speak" aria-pressed="false" data-i18n-aria="mic_idle">
+            <span class="glow-ring" aria-hidden="true"></span>
+            <span class="rings" aria-hidden="true"><i></i><i></i><i></i></span>
+            <svg class="mic-ic" viewBox="0 0 24 24" width="40" height="40" fill="none" aria-hidden="true">
+              <rect x="9" y="3" width="6" height="12" rx="3" fill="currentColor"/>
+              <path d="M6 11a6 6 0 0 0 12 0M12 17v4M9 21h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+            <span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+            <svg class="arc" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46"/></svg>
+            <svg class="speaker-ic" viewBox="0 0 24 24" width="40" height="40" fill="none" aria-hidden="true">
+              <path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/>
+              <path class="spk-wave" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+          </button>
+          <p class="mic-label" id="micLabel" data-i18n="mic_idle">Tap to speak</p>
         </div>
-        <div id="undoBar" class="undo-bar hidden">
-          <span data-i18n="undo_text">Entry save ho gayi.</span>
-          <button id="undoBtn" class="undo-btn" data-i18n="undo_btn">Undo</button>
+
+        <!-- Live transcript (aria-live) -->
+        <div class="transcript" id="transcriptBox" aria-live="polite">
+          <span class="placeholder" id="transcriptPlaceholder" data-i18n="transcript_placeholder">Your speech will appear here...</span>
+          <span class="t-text" id="transcriptText"></span>
+          <button id="clearTranscript" class="t-clear hidden" aria-label="Clear" data-i18n-aria="aria_clear">×</button>
         </div>
-        <div id="ledgerList" class="ledger"></div>
+
+        <!-- What I Understood panel -->
+        <div class="understood hidden" id="understood" aria-live="polite">
+          <div class="u-head">
+            <span class="u-title" data-i18n="understood_title">What I understood</span>
+            <span class="source-badge" id="uSource" data-i18n="source_rules">Rules</span>
+          </div>
+          <div class="u-chips" id="uChips"></div>
+          <p class="u-reply" id="uReply"></p>
+        </div>
+
+        <p class="hero-hint" id="heroHint">Tap and say: <strong>Ramu took 2 kilos of rice, 150 on credit</strong></p>
+
+        <!-- Example chips (filled by JS, language-aware) -->
+        <div class="chips" id="chips"></div>
+
+        <!-- Typed fallback -->
+        <div class="typed">
+          <input id="typedInput" type="text" placeholder="or type here…"
+                 aria-label="Type an entry" autocomplete="off" data-i18n-ph="typed_placeholder" data-i18n-aria="aria_type_entry" />
+          <button id="sendBtn" class="send-btn" aria-label="Send" data-i18n-aria="send">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" aria-hidden="true">
+              <path d="M4 12l16-8-6 16-2-6-6-2z" fill="currentColor"/>
+            </svg>
+          </button>
+        </div>
+        <p class="status-msg" id="statusMsg" role="status"></p>
+
+        <!-- Recent activity mini list -->
+        <div class="recent">
+          <h3 class="recent-title" data-i18n="recent_title">Recent activity</h3>
+          <div id="recentList" class="recent-list"></div>
+        </div>
       </section>
-    </div>
-  </main>
+
+      <!-- CONTENT: summary + ledger -->
+      <div class="content">
+        <!-- Summary strip -->
+        <section class="summary" id="statsStrip" aria-label="Shop summary">
+          <div class="stat">
+            <span class="stat-ic owe" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none"><path d="M12 19V5M6 11l6-6 6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </span>
+            <span class="stat-value" id="statOutstanding">0</span>
+            <span class="stat-label" data-i18n="stat_outstanding">Total owed</span>
+          </div>
+          <div class="stat">
+            <span class="stat-ic brand" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none"><circle cx="9" cy="8" r="3.2" stroke="currentColor" stroke-width="2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 6.5a3 3 0 0 1 0 5.8M18 20c0-2.5-1-4.5-3-5.6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            </span>
+            <span class="stat-value" id="statCustomers">0</span>
+            <span class="stat-label" data-i18n="stat_customers">Customers</span>
+          </div>
+          <div class="stat">
+            <span class="stat-ic accent" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none"><rect x="4" y="5" width="16" height="16" rx="3" stroke="currentColor" stroke-width="2"/><path d="M4 9h16M8 3v4M16 3v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            </span>
+            <span class="stat-value" id="statToday">0</span>
+            <span class="stat-label" data-i18n="stat_today">Today's entries</span>
+          </div>
+        </section>
+
+        <!-- Ledger -->
+        <section class="panel" aria-label="Ledger">
+          <div class="panel-head">
+            <h2 data-i18n="ledger_title">Ledger</h2>
+          </div>
+          <div id="undoBar" class="undo-bar hidden">
+            <span data-i18n="undo_text">Entry saved.</span>
+            <button id="undoBtn" class="undo-btn" data-i18n="undo_btn">Undo</button>
+          </div>
+          <div id="ledgerList" class="ledger"></div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- sidebar backdrop (mobile drawer) -->
+  <div id="sideBackdrop" class="side-backdrop hidden"></div>
 
   <!-- ===================== CONFIRM SHEET / MODAL ===================== -->
   <div id="confirmModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
