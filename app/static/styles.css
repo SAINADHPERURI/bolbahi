@@ -533,7 +533,11 @@ html[lang="hi"] body, html[lang="te"] body { line-height: 1.7; }
 .chart .bar-credit { fill: var(--owe); }
 .chart .bar-payment { fill: var(--paid); }
 .chart .axis { stroke: var(--line); stroke-width: 1; }
-.chart .day-lbl { fill: var(--ink-soft); font-size: 9px; }
+.chart .day-lbl { fill: var(--ink-soft); font-size: 12px; font-variant-numeric: tabular-nums; }
+
+/* money uses tabular figures everywhere it appears */
+.balance-pill, .recent-amt, .tl-amt, .cm-balance, .pp-rate, .pp-num, .amount-input,
+.stat-value, .led-amt { font-variant-numeric: tabular-nums; }
 
 /* ---------- 13. RESPONSIVE ---------- */
 @media (max-width: 1023px) {
