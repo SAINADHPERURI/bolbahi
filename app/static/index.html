@@ -20,7 +20,7 @@
           <text x="24" y="27" font-size="13" font-weight="700" text-anchor="middle" fill="#0F766E">₹</text>
         </svg>
       </span>
-      <span class="brand-name">Bolbahi</span>
+      <span class="brand-name" data-i18n="brand">Bolbahi</span>
     </div>
 
     <div class="topbar-actions">
@@ -30,14 +30,14 @@
           <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/>
           <path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18" stroke="currentColor" stroke-width="1.5"/>
         </svg>
-        <select id="langSelect" aria-label="Language">
+        <select id="langSelect" aria-label="Language" data-i18n-aria="lang_label">
           <option value="hi-IN">हिन्दी</option>
           <option value="te-IN">తెలుగు</option>
           <option value="en-IN">English</option>
         </select>
       </label>
       <!-- Theme toggle -->
-      <button id="themeToggle" class="icon-btn" aria-label="Toggle theme" aria-pressed="false">
+      <button id="themeToggle" class="icon-btn" aria-label="Toggle theme" aria-pressed="false" data-i18n-aria="theme_toggle">
         <svg class="ic-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" aria-hidden="true">
           <circle cx="12" cy="12" r="4.5" stroke="currentColor" stroke-width="2"/>
           <path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6L19 19M19 5l-1.4 1.4M6.4 17.6L5 19" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
@@ -54,7 +54,7 @@
     <!-- ---------- LEFT: VOICE STAGE ---------- -->
     <section class="voice-stage" aria-label="Voice stage">
       <div class="mic-dock">
-        <button id="micBtn" class="mic-btn" aria-label="Tap to speak" aria-pressed="false">
+        <button id="micBtn" class="mic-btn" aria-label="Tap to speak" aria-pressed="false" data-i18n-aria="mic_idle">
           <span class="glow-ring" aria-hidden="true"></span>
           <span class="rings" aria-hidden="true"><i></i><i></i><i></i></span>
           <svg class="mic-ic" viewBox="0 0 24 24" width="40" height="40" fill="none" aria-hidden="true">
@@ -64,19 +64,19 @@
           <span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
           <svg class="arc" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46"/></svg>
         </button>
-        <p class="mic-label" id="micLabel">Tap to speak</p>
+        <p class="mic-label" id="micLabel" data-i18n="mic_idle">Tap to speak</p>
       </div>
 
       <!-- Live transcript (aria-live) -->
       <div class="transcript" id="transcriptBox" aria-live="polite">
-        <span class="placeholder" id="transcriptPlaceholder">Aapki awaaz yahan dikhegi…</span>
+        <span class="placeholder" id="transcriptPlaceholder" data-i18n="transcript_placeholder">Aapki awaaz yahan dikhegi…</span>
       </div>
 
       <!-- What I Understood panel (shown after each parse) -->
       <div class="understood hidden" id="understood" aria-live="polite">
         <div class="u-head">
-          <span class="u-title">What I understood</span>
-          <span class="source-badge" id="uSource">Rules</span>
+          <span class="u-title" data-i18n="understood_title">What I understood</span>
+          <span class="source-badge" id="uSource" data-i18n="source_rules">Rules</span>
         </div>
         <div class="u-chips" id="uChips"></div>
         <p class="u-reply" id="uReply"></p>
@@ -90,8 +90,8 @@
       <!-- Typed fallback -->
       <div class="typed">
         <input id="typedInput" type="text" placeholder="ya type karein…"
-               aria-label="Type an entry" autocomplete="off" />
-        <button id="sendBtn" class="send-btn" aria-label="Send">
+               aria-label="Type an entry" autocomplete="off" data-i18n-ph="typed_placeholder" />
+        <button id="sendBtn" class="send-btn" aria-label="Send" data-i18n-aria="send">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" aria-hidden="true">
             <path d="M4 12l16-8-6 16-2-6-6-2z" fill="currentColor"/>
           </svg>
@@ -101,7 +101,7 @@
 
       <!-- Recent activity mini list (fills the tall stage) -->
       <div class="recent">
-        <h3 class="recent-title">Recent activity</h3>
+        <h3 class="recent-title" data-i18n="recent_title">Recent activity</h3>
         <div id="recentList" class="recent-list"></div>
       </div>
     </section>
@@ -115,21 +115,21 @@
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none"><path d="M12 19V5M6 11l6-6 6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </span>
           <span class="stat-value" id="statOutstanding">0</span>
-          <span class="stat-label">Total baaki</span>
+          <span class="stat-label" data-i18n="stat_outstanding">Total baaki</span>
         </div>
         <div class="stat">
           <span class="stat-ic brand" aria-hidden="true">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none"><circle cx="9" cy="8" r="3.2" stroke="currentColor" stroke-width="2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 6.5a3 3 0 0 1 0 5.8M18 20c0-2.5-1-4.5-3-5.6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
           </span>
           <span class="stat-value" id="statCustomers">0</span>
-          <span class="stat-label">Customers</span>
+          <span class="stat-label" data-i18n="stat_customers">Customers</span>
         </div>
         <div class="stat">
           <span class="stat-ic accent" aria-hidden="true">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none"><rect x="4" y="5" width="16" height="16" rx="3" stroke="currentColor" stroke-width="2"/><path d="M4 9h16M8 3v4M16 3v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
           </span>
           <span class="stat-value" id="statToday">0</span>
-          <span class="stat-label">Aaj ke entries</span>
+          <span class="stat-label" data-i18n="stat_today">Aaj ke entries</span>
         </div>
       </section>
 
@@ -142,27 +142,27 @@
           </svg>
           <div class="pp-center">
             <span class="pp-rate" id="ppRate">0%</span>
-            <span class="pp-sub">repayment</span>
+            <span class="pp-sub" data-i18n="pp_repayment">repayment</span>
           </div>
         </div>
         <div class="pp-body">
-          <h2>Credit Passport <span class="pp-status" id="ppStatus">Building history</span></h2>
+          <h2><span data-i18n="passport_title">Credit Passport</span> <span class="pp-status" id="ppStatus" data-i18n="status_building">Building history</span></h2>
           <div class="pp-stats">
-            <div class="pp-stat"><span class="pp-num" id="ppActive">0</span><span class="pp-lbl">active</span></div>
-            <div class="pp-stat"><span class="pp-num" id="ppEntries">0</span><span class="pp-lbl">entries</span></div>
-            <div class="pp-stat"><span class="pp-num" id="ppDays">0</span><span class="pp-lbl">days</span></div>
+            <div class="pp-stat"><span class="pp-num" id="ppActive">0</span><span class="pp-lbl" data-i18n="pp_active">active</span></div>
+            <div class="pp-stat"><span class="pp-num" id="ppEntries">0</span><span class="pp-lbl" data-i18n="pp_entries">entries</span></div>
+            <div class="pp-stat"><span class="pp-num" id="ppDays">0</span><span class="pp-lbl" data-i18n="pp_days">days</span></div>
           </div>
           <button id="shareBtn" class="btn-ghost pp-share" disabled
-                  title="Coming soon">Share with lender (coming soon)</button>
+                  title="Coming soon" data-i18n="pp_share">Share with lender (coming soon)</button>
         </div>
       </section>
 
       <!-- Customers -->
       <section class="panel" aria-label="Customers">
         <div class="panel-head">
-          <h2>Customers</h2>
+          <h2 data-i18n="customers_title">Customers</h2>
           <input id="custSearch" class="search hidden" type="search"
-                 placeholder="Dhundo…" aria-label="Search customers" />
+                 placeholder="Dhundo…" aria-label="Search customers" data-i18n-ph="search_placeholder" />
         </div>
         <div id="customersList" class="customers"></div>
       </section>
@@ -170,11 +170,11 @@
       <!-- Ledger -->
       <section class="panel" aria-label="Ledger">
         <div class="panel-head">
-          <h2>Ledger</h2>
+          <h2 data-i18n="ledger_title">Ledger</h2>
         </div>
         <div id="undoBar" class="undo-bar hidden">
-          <span>Entry save ho gayi.</span>
-          <button id="undoBtn" class="undo-btn">Undo</button>
+          <span data-i18n="undo_text">Entry save ho gayi.</span>
+          <button id="undoBtn" class="undo-btn" data-i18n="undo_btn">Undo</button>
         </div>
         <div id="ledgerList" class="ledger"></div>
       </section>
@@ -188,20 +188,20 @@
       <div class="sheet-head">
         <div class="avatar" id="cfAvatar">R</div>
         <div class="sheet-title">
-          <h2 id="confirmTitle">Confirm karein</h2>
-          <span class="source-badge" id="sourceBadge">Rules</span>
+          <h2 id="confirmTitle" data-i18n="confirm_title">Confirm karein</h2>
+          <span class="source-badge" id="sourceBadge" data-i18n="source_rules">Rules</span>
         </div>
       </div>
 
       <label class="field">
-        <span>Customer</span>
+        <span data-i18n="field_customer">Customer</span>
         <input id="cfCustomer" type="text" />
       </label>
 
       <!-- Credit/Payment segmented switch -->
       <div class="segment" role="group" aria-label="Entry type">
-        <button id="typeCredit" class="seg-credit" aria-pressed="true">Credit</button>
-        <button id="typePayment" class="seg-payment" aria-pressed="false">Payment</button>
+        <button id="typeCredit" class="seg-credit" aria-pressed="true" data-i18n="type_credit">Credit</button>
+        <button id="typePayment" class="seg-payment" aria-pressed="false" data-i18n="type_payment">Payment</button>
       </div>
 
       <div class="amount-row">
@@ -210,8 +210,8 @@
       </div>
 
       <div class="two-col">
-        <label class="field"><span>Item</span><input id="cfItem" type="text" placeholder="optional" /></label>
-        <label class="field"><span>Quantity</span><input id="cfQuantity" type="text" placeholder="optional" /></label>
+        <label class="field"><span data-i18n="field_item">Item</span><input id="cfItem" type="text" placeholder="optional" /></label>
+        <label class="field"><span data-i18n="field_quantity">Quantity</span><input id="cfQuantity" type="text" placeholder="optional" /></label>
       </div>
 
       <!-- Confidence meter -->
@@ -221,8 +221,8 @@
       </div>
 
       <div class="sheet-actions">
-        <button id="confirmBtn" class="btn-primary">Haan, save karo</button>
-        <button id="cancelBtn" class="btn-ghost">Nahi</button>
+        <button id="confirmBtn" class="btn-primary" data-i18n="confirm_save">Haan, save karo</button>
+        <button id="cancelBtn" class="btn-ghost" data-i18n="confirm_cancel">Nahi</button>
       </div>
     </div>
   </div>
@@ -250,6 +250,8 @@
   <!-- Toast + live region -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
+  <script src="/static/i18n.js"></script>
+  <script src="/static/voice.js"></script>
   <script src="/static/app.js"></script>
 </body>
 </html>

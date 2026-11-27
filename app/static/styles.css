@@ -232,6 +232,12 @@ h1, h2, h3 { font-weight: 700; letter-spacing: -.01em; margin: 0; }
 .status-msg { min-height: 1.1rem; font-size: .9rem; color: var(--ink-soft); margin: 0; }
 .status-msg.error { color: var(--owe); }
 .status-msg.ok { color: var(--paid); }
+.status-msg.loading { display: inline-flex; align-items: center; gap: .5rem; }
+.status-msg.loading::before {
+  content: ""; width: .8rem; height: .8rem; border-radius: 50%;
+  border: 2px solid var(--ink-soft); border-top-color: transparent;
+  animation: spin 1s linear infinite; flex: 0 0 auto;
+}
 
 /* ---------- 7. SUMMARY ---------- */
 .summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s3); }
