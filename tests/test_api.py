@@ -1,0 +1,126 @@
+"""
+API flow tests using FastAPI TestClient.
+
+Covers the full Day-1 demo flow:
+  parse -> save entry -> check balance -> query by text
+plus health, customers, ledger, error handling, and the optional LLM endpoint.
+
+A throwaway SQLite file is used via the BOLBAHI_DB env var so tests never
+touch the real database.
+"""
+
+import os
+import tempfile
+
+import pytest
+from fastapi.testclient import TestClient
+
+
+@pytest.fixture()
+def client(monkeypatch):
+    """A TestClient backed by a fresh temporary database per test."""
+    fd, path = tempfile.mkstemp(suffix=".db")
+    os.close(fd)
+    monkeypatch.setenv("BOLBAHI_DB", path)
+
+    # Reimport app modules so db.DB_PATH picks up the env var.
+    import importlib
+    from app import db as db_module
+    importlib.reload(db_module)
+    from app import main as main_module
+    importlib.reload(main_module)
+
+    with TestClient(main_module.app) as c:
+        yield c
+    os.unlink(path)
+
+
+def test_health(client):
+    r = client.get("/health")
+    assert r.status_code == 200
+    assert r.json() == {"status": "ok"}
+
+
+def test_index_page(client):
+    r = client.get("/")
+    assert r.status_code == 200
+    assert "Bolbahi" in r.text
+
+
+def test_parse_no_save(client):
+    r = client.post("/api/parse", json={"text": "Ramu ko 150 udhaar"})
+    assert r.status_code == 200
+    data = r.json()
+    assert data["intent"] == "add_credit"
+    assert data["customer"] == "Ramu"
+    assert data["amount"] == 150
+    # nothing saved yet
+    assert client.get("/api/customers").json() == []
+
+
+def test_full_flow(client):
+    # 1. parse
+    parsed = client.post("/api/parse", json={"text": "Ramu ko 150 udhaar"}).json()
+    assert parsed["intent"] == "add_credit"
+
+    # 2. save entry
+    r = client.post("/api/entries", json={
+        "customer": parsed["customer"],
+        "amount": parsed["amount"],
+        "type": "credit",
+        "raw_text": "Ramu ko 150 udhaar",
+    })
+    assert r.status_code == 200
+    entry = r.json()
+    assert entry["balance"] == 150
+    assert "spoken_reply" in entry
+
+    # 3. add a payment of 50
+    client.post("/api/entries", json={
+        "customer": "Ramu", "amount": 50, "type": "payment",
+    })
+
+    # 4. query by text -> balance should be 100
+    q = client.post("/api/query", json={"text": "Ramu ka kitna baaki hai?"}).json()
+    assert q["handled"] is True
+    assert q["customer"] == "Ramu"
+    assert q["balance"] == 100
+    assert "baaki" in q["spoken_reply"]
+
+
+def test_customers_listing(client):
+    client.post("/api/entries", json={"customer": "Sita", "amount": 200, "type": "credit"})
+    r = client.get("/api/customers")
+    assert r.status_code == 200
+    assert {"customer": "Sita", "balance": 200} in r.json()
+
+
+def test_customer_history_404(client):
+    r = client.get("/api/customers/Nobody")
+    assert r.status_code == 404
+
+
+def test_ledger_newest_first(client):
+    client.post("/api/entries", json={"customer": "A", "amount": 10, "type": "credit"})
+    client.post("/api/entries", json={"customer": "B", "amount": 20, "type": "credit"})
+    ledger = client.get("/api/ledger").json()
+    assert [row["customer"] for row in ledger] == ["B", "A"]
+
+
+def test_query_non_balance(client):
+    q = client.post("/api/query", json={"text": "Ramu ko 150 udhaar"}).json()
+    assert q["handled"] is False
+    assert "spoken_reply" in q
+
+
+def test_bad_input_no_500(client):
+    # missing required field -> 422, not 500
+    r = client.post("/api/entries", json={"customer": "X"})
+    assert r.status_code == 422
+
+
+def test_parse_llm_without_key(client, monkeypatch):
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    r = client.post("/api/parse-llm", json={"text": "Ramu ko 150 udhaar"})
+    assert r.status_code == 200
+    assert r.json() == {"error": "key not set"}
