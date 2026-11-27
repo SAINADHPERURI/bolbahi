@@ -213,6 +213,45 @@ def soft_delete_entry(entry_id: int) -> bool:
         conn.close()
 
 
+def get_passport() -> dict:
+    """Credit Passport stats computed from real (non-deleted) data."""
+    conn = get_connection()
+    try:
+        row = conn.execute(
+            """
+            SELECT
+                COALESCE(SUM(CASE WHEN type = 'credit'  THEN amount END), 0) AS credit,
+                COALESCE(SUM(CASE WHEN type = 'payment' THEN amount END), 0) AS paid,
+                COUNT(*) AS entries,
+                (SELECT COUNT(DISTINCT substr(created_at, 1, 10))
+                   FROM transactions WHERE deleted = 0) AS days,
+                (SELECT COUNT(DISTINCT customer_id)
+                   FROM transactions WHERE deleted = 0) AS active
+            FROM transactions
+            WHERE deleted = 0
+            """
+        ).fetchone()
+        credit = int(row["credit"])
+        paid = int(row["paid"])
+        entries = int(row["entries"])
+        rate = 0 if credit == 0 else min(100, round(paid / credit * 100))
+        if entries >= 30:
+            status = "Lender-ready"
+        elif entries >= 10:
+            status = "Almost ready"
+        else:
+            status = "Building history"
+        return {
+            "repayment_rate": rate,
+            "active_customers": int(row["active"]),
+            "total_entries": entries,
+            "days_active": int(row["days"]),
+            "status": status,
+        }
+    finally:
+        conn.close()
+
+
 def get_summary() -> dict:
     """
     Small stats strip for the top of the app:

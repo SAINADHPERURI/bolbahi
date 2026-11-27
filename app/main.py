@@ -153,6 +153,12 @@ def api_summary() -> dict:
     return db.get_summary()
 
 
+@app.get("/api/passport")
+def api_passport() -> dict:
+    """Credit Passport: repayment rate, active customers, entries, days, status."""
+    return db.get_passport()
+
+
 # ---------------------------------------------------------------------------
 # Optional LLM parser (only works if ANTHROPIC_API_KEY is set)
 # ---------------------------------------------------------------------------

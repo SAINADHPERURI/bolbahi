@@ -133,7 +133,6 @@ def test_summary(client):
 
 
 def test_delete_entry_soft(client):
-    # save one credit, then soft-delete it; balance and ledger must update.
     entry = client.post(
         "/api/entries",
         json={"customer": "Ramu", "amount": 150, "type": "credit"},
@@ -149,6 +148,24 @@ def test_delete_entry_soft(client):
     assert client.get("/api/ledger").json() == []
     # deleting again -> 404
     assert client.delete(f"/api/entries/{entry['id']}").status_code == 404
+
+
+def test_passport(client):
+    # empty passport
+    p0 = client.get("/api/passport").json()
+    assert p0 == {
+        "repayment_rate": 0, "active_customers": 0, "total_entries": 0,
+        "days_active": 0, "status": "Building history",
+    }
+    # 1 credit 200 + 1 payment 50 => repayment_rate 25%
+    client.post("/api/entries", json={"customer": "Ramu", "amount": 200, "type": "credit"})
+    client.post("/api/entries", json={"customer": "Ramu", "amount": 50, "type": "payment"})
+    p = client.get("/api/passport").json()
+    assert p["repayment_rate"] == 25
+    assert p["active_customers"] == 1
+    assert p["total_entries"] == 2
+    assert p["days_active"] == 1
+    assert p["status"] == "Building history"  # < 10 entries
 
 
 def test_query_non_balance(client):
