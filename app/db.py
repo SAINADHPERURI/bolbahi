@@ -1,0 +1,181 @@
+"""
+SQLite helpers for Bolbahi using the standard-library `sqlite3` module (no ORM).
+
+Tables:
+  customers(id, name UNIQUE COLLATE NOCASE)
+  transactions(id, customer_id, item, quantity, amount, type, raw_text, created_at)
+
+Balance for a customer = sum(credit) - sum(payment).
+
+The database path can be overridden with the BOLBAHI_DB environment variable so
+tests can use a throwaway file while Docker uses a persistent volume.
+"""
+
+from __future__ import annotations
+
+import os
+import sqlite3
+from datetime import datetime, timezone
+
+# Default DB file lives next to the app; Docker mounts a volume over this path.
+DB_PATH = os.environ.get("BOLBAHI_DB", "bolbahi.db")
+
+
+def get_connection() -> sqlite3.Connection:
+    """Open a connection with row access by name."""
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+def init_db() -> None:
+    """Create tables if they do not exist. Safe to call on every startup."""
+    conn = get_connection()
+    try:
+        conn.executescript(
+            """
+            CREATE TABLE IF NOT EXISTS customers (
+                id   INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT UNIQUE COLLATE NOCASE NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS transactions (
+                id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                customer_id INTEGER NOT NULL,
+                item        TEXT,
+                quantity    TEXT,
+                amount      INTEGER NOT NULL,
+                type        TEXT NOT NULL CHECK (type IN ('credit', 'payment')),
+                raw_text    TEXT,
+                created_at  TEXT NOT NULL,
+                FOREIGN KEY (customer_id) REFERENCES customers (id)
+            );
+            """
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def _get_or_create_customer(conn: sqlite3.Connection, name: str) -> int:
+    """Return the customer id for `name`, creating the row if needed."""
+    existing = conn.execute(
+        "SELECT id FROM customers WHERE name = ? COLLATE NOCASE", (name,)
+    ).fetchone()
+    if existing:
+        return existing["id"]
+    cur = conn.execute("INSERT INTO customers (name) VALUES (?)", (name,))
+    return cur.lastrowid
+
+
+def add_entry(
+    customer: str,
+    amount: int,
+    type: str,
+    item: str | None = None,
+    quantity: str | None = None,
+    raw_text: str | None = None,
+) -> dict:
+    """Insert a transaction and return the stored entry plus the new balance."""
+    conn = get_connection()
+    try:
+        customer_id = _get_or_create_customer(conn, customer)
+        created_at = datetime.now(timezone.utc).isoformat()
+        cur = conn.execute(
+            """
+            INSERT INTO transactions
+                (customer_id, item, quantity, amount, type, raw_text, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            (customer_id, item, quantity, amount, type, raw_text, created_at),
+        )
+        conn.commit()
+        entry = {
+            "id": cur.lastrowid,
+            "customer": customer,
+            "item": item,
+            "quantity": quantity,
+            "amount": amount,
+            "type": type,
+            "raw_text": raw_text,
+            "created_at": created_at,
+        }
+        entry["balance"] = get_balance(conn, customer)
+        return entry
+    finally:
+        conn.close()
+
+
+def get_balance(conn: sqlite3.Connection, customer: str) -> int:
+    """Balance = total credit - total payment for a customer."""
+    row = conn.execute(
+        """
+        SELECT
+            COALESCE(SUM(CASE WHEN type = 'credit'  THEN amount END), 0) AS credit,
+            COALESCE(SUM(CASE WHEN type = 'payment' THEN amount END), 0) AS paid
+        FROM transactions
+        JOIN customers ON customers.id = transactions.customer_id
+        WHERE customers.name = ? COLLATE NOCASE
+        """,
+        (customer,),
+    ).fetchone()
+    return int(row["credit"]) - int(row["paid"])
+
+
+def list_customers() -> list[dict]:
+    """All customers with their current balance."""
+    conn = get_connection()
+    try:
+        rows = conn.execute("SELECT name FROM customers ORDER BY name").fetchall()
+        result = []
+        for row in rows:
+            name = row["name"]
+            result.append({"customer": name, "balance": get_balance(conn, name)})
+        return result
+    finally:
+        conn.close()
+
+
+def get_customer_history(customer: str) -> dict | None:
+    """Balance + transaction history for one customer, or None if unknown."""
+    conn = get_connection()
+    try:
+        row = conn.execute(
+            "SELECT id FROM customers WHERE name = ? COLLATE NOCASE", (customer,)
+        ).fetchone()
+        if not row:
+            return None
+        history = conn.execute(
+            """
+            SELECT id, item, quantity, amount, type, raw_text, created_at
+            FROM transactions
+            WHERE customer_id = ?
+            ORDER BY id DESC
+            """,
+            (row["id"],),
+        ).fetchall()
+        return {
+            "customer": customer,
+            "balance": get_balance(conn, customer),
+            "transactions": [dict(h) for h in history],
+        }
+    finally:
+        conn.close()
+
+
+def list_ledger() -> list[dict]:
+    """All transactions across all customers, newest first."""
+    conn = get_connection()
+    try:
+        rows = conn.execute(
+            """
+            SELECT t.id, c.name AS customer, t.item, t.quantity, t.amount,
+                   t.type, t.raw_text, t.created_at
+            FROM transactions t
+            JOIN customers c ON c.id = t.customer_id
+            ORDER BY t.id DESC
+            """
+        ).fetchall()
+        return [dict(r) for r in rows]
+    finally:
+        conn.close()
