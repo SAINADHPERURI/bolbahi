@@ -34,13 +34,12 @@ html, body {
 .num { text-align: right; }
 
 /* ---------- Header ---------- */
+/* Non-sticky: a sticky header used to overlap the mic button on small
+   screens. Keeping it in normal flow guarantees nothing is ever hidden. */
 .app-header {
   padding: 1.25rem 1rem 1rem;
   text-align: center;
   background: linear-gradient(180deg, #111c33, var(--bg));
-  position: sticky;
-  top: 0;
-  z-index: 5;
 }
 .app-header h1 { margin: 0; font-size: 2rem; letter-spacing: .5px; }
 .logo-dot { color: var(--primary); }
