@@ -697,24 +697,43 @@ async function renderChart() {
     drawChart(days);
   } catch (_) { /* chart is best-effort */ }
 }
+function niceMax(v) {
+  if (v <= 0) return 10;
+  const pow = Math.pow(10, Math.floor(Math.log10(v)));
+  const n = v / pow;
+  const step = n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10;
+  return step * pow;
+}
 function drawChart(days) {
-  const W = 320, H = 150, padB = 18, padT = 8;
-  const plotH = H - padB - padT;
-  const max = Math.max(1, ...days.map((d) => Math.max(d.credit, d.payment)));
-  const group = W / days.length;
-  const bw = Math.min(14, group * 0.32);
-  let svg = `<line class="axis" x1="0" y1="${H - padB}" x2="${W}" y2="${H - padB}"/>`;
+  const W = 340, H = 190;
+  const mL = 36, mR = 10, mT = 12, mB = 24;
+  const plotW = W - mL - mR, plotH = H - mT - mB;
+  const max = niceMax(Math.max(1, ...days.map((d) => Math.max(d.credit, d.payment))));
+  const yBase = mT + plotH;
+  const group = plotW / days.length;
+  const bw = Math.min(13, group * 0.28), gap = 3;
+  const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  let s = "";
+  // horizontal gridlines + y-axis value labels
+  const steps = 4;
+  for (let i = 0; i <= steps; i++) {
+    const val = (max * i) / steps;
+    const y = yBase - (val / max) * plotH;
+    s += `<line class="grid" x1="${mL}" y1="${y.toFixed(1)}" x2="${W - mR}" y2="${y.toFixed(1)}"/>`;
+    s += `<text class="y-lbl" x="${mL - 6}" y="${(y + 3.5).toFixed(1)}" text-anchor="end">${Math.round(val)}</text>`;
+  }
+  s += `<line class="axis" x1="${mL}" y1="${yBase}" x2="${W - mR}" y2="${yBase}"/>`;
   days.forEach((d, i) => {
-    const cx = i * group + group / 2;
+    const cx = mL + group * i + group / 2;
     const ch = (d.credit / max) * plotH;
     const ph = (d.payment / max) * plotH;
-    const x1 = cx - bw - 1, x2 = cx + 1;
-    const yBase = H - padB;
-    svg += `<rect class="bar-credit" x="${x1.toFixed(1)}" y="${(yBase - ch).toFixed(1)}" width="${bw.toFixed(1)}" height="${ch.toFixed(1)}" rx="2"/>`;
-    svg += `<rect class="bar-payment" x="${x2.toFixed(1)}" y="${(yBase - ph).toFixed(1)}" width="${bw.toFixed(1)}" height="${ph.toFixed(1)}" rx="2"/>`;
-    svg += `<text class="day-lbl" x="${cx.toFixed(1)}" y="${H - 5}" text-anchor="middle">${d.date.getUTCDate()}</text>`;
+    const x1 = cx - bw - gap / 2, x2 = cx + gap / 2;
+    const wd = WD[d.date.getUTCDay()];
+    s += `<rect class="bar-credit" x="${x1.toFixed(1)}" y="${(yBase - ch).toFixed(1)}" width="${bw.toFixed(1)}" height="${ch.toFixed(1)}" rx="3"><title>${wd} · credit ${d.credit}</title></rect>`;
+    s += `<rect class="bar-payment" x="${x2.toFixed(1)}" y="${(yBase - ph).toFixed(1)}" width="${bw.toFixed(1)}" height="${ph.toFixed(1)}" rx="3"><title>${wd} · received ${d.payment}</title></rect>`;
+    s += `<text class="day-lbl" x="${cx.toFixed(1)}" y="${H - 6}" text-anchor="middle">${wd}</text>`;
   });
-  els.chart.innerHTML = svg;
+  els.chart.innerHTML = s;
 }
 
 // ---------- 10e. DEMO DATA / RESET ----------
