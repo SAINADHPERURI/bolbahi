@@ -134,6 +134,12 @@ def api_ledger() -> list:
     return db.list_ledger()
 
 
+@app.get("/api/summary")
+def api_summary() -> dict:
+    """Shop-wide stats for the top strip: outstanding, customers, today's entries."""
+    return db.get_summary()
+
+
 # ---------------------------------------------------------------------------
 # Optional LLM parser (only works if ANTHROPIC_API_KEY is set)
 # ---------------------------------------------------------------------------

@@ -107,6 +107,20 @@ def test_ledger_newest_first(client):
     assert [row["customer"] for row in ledger] == ["B", "A"]
 
 
+def test_summary(client):
+    # empty state
+    s0 = client.get("/api/summary").json()
+    assert s0 == {"total_outstanding": 0, "customer_count": 0, "entries_today": 0}
+    # add a credit 150 and a payment 50 for Ramu, plus a credit for Sita
+    client.post("/api/entries", json={"customer": "Ramu", "amount": 150, "type": "credit"})
+    client.post("/api/entries", json={"customer": "Ramu", "amount": 50, "type": "payment"})
+    client.post("/api/entries", json={"customer": "Sita", "amount": 200, "type": "credit"})
+    s = client.get("/api/summary").json()
+    assert s["total_outstanding"] == 300  # (150-50) + 200
+    assert s["customer_count"] == 2
+    assert s["entries_today"] == 3
+
+
 def test_query_non_balance(client):
     q = client.post("/api/query", json={"text": "Ramu ko 150 udhaar"}).json()
     assert q["handled"] is False

@@ -179,3 +179,34 @@ def list_ledger() -> list[dict]:
         return [dict(r) for r in rows]
     finally:
         conn.close()
+
+
+def get_summary() -> dict:
+    """
+    Small stats strip for the top of the app:
+      - total_outstanding: sum of all credit minus all payment (shop-wide)
+      - customer_count:    number of known customers
+      - entries_today:     transactions created today (UTC date)
+    """
+    conn = get_connection()
+    try:
+        today = datetime.now(timezone.utc).date().isoformat()
+        row = conn.execute(
+            """
+            SELECT
+                COALESCE(SUM(CASE WHEN type = 'credit'  THEN amount END), 0) AS credit,
+                COALESCE(SUM(CASE WHEN type = 'payment' THEN amount END), 0) AS paid,
+                (SELECT COUNT(*) FROM customers) AS customer_count,
+                (SELECT COUNT(*) FROM transactions
+                 WHERE substr(created_at, 1, 10) = ?) AS entries_today
+            FROM transactions
+            """,
+            (today,),
+        ).fetchone()
+        return {
+            "total_outstanding": int(row["credit"]) - int(row["paid"]),
+            "customer_count": int(row["customer_count"]),
+            "entries_today": int(row["entries_today"]),
+        }
+    finally:
+        conn.close()
