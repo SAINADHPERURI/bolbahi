@@ -258,10 +258,20 @@ def get_summary() -> dict:
       - total_outstanding: sum of all credit minus all payment (shop-wide)
       - customer_count:    number of known customers
       - entries_today:     transactions created today (UTC date)
+
+    Plus Home-screen extras (all computed from real, non-deleted data):
+      - week_credit / week_received: credit given / payments received in the
+        last 7 days (UTC).
+      - oldest_unpaid_customer / oldest_unpaid_days: the customer with a
+        positive balance whose last payment was longest ago (days since that
+        payment, floored at 0). None / 0 when nobody owes.
+      - top_debtors: up to 3 customers with the highest positive balance,
+        each {customer, balance, last_paid_days}.
     """
     conn = get_connection()
     try:
         today = datetime.now(timezone.utc).date().isoformat()
+        week_ago = (datetime.now(timezone.utc) - timedelta(days=7)).date().isoformat()
         row = conn.execute(
             """
             SELECT
@@ -269,16 +279,73 @@ def get_summary() -> dict:
                 COALESCE(SUM(CASE WHEN type = 'payment' THEN amount END), 0) AS paid,
                 (SELECT COUNT(*) FROM customers) AS customer_count,
                 (SELECT COUNT(*) FROM transactions
-                 WHERE substr(created_at, 1, 10) = ? AND deleted = 0) AS entries_today
+                 WHERE substr(created_at, 1, 10) = ? AND deleted = 0) AS entries_today,
+                (SELECT COALESCE(SUM(amount), 0) FROM transactions
+                 WHERE type = 'credit' AND substr(created_at, 1, 10) >= ?
+                   AND deleted = 0) AS week_credit,
+                (SELECT COALESCE(SUM(amount), 0) FROM transactions
+                 WHERE type = 'payment' AND substr(created_at, 1, 10) >= ?
+                   AND deleted = 0) AS week_received
             FROM transactions
             WHERE deleted = 0
             """,
-            (today,),
+            (today, week_ago, week_ago),
         ).fetchone()
+
+        # Per-customer balances + last payment date, for debtors + oldest-unpaid.
+        cust_rows = conn.execute(
+            """
+            SELECT c.name AS customer,
+                   COALESCE(SUM(CASE WHEN t.type = 'credit'  THEN t.amount END), 0)
+                 - COALESCE(SUM(CASE WHEN t.type = 'payment' THEN t.amount END), 0)
+                   AS balance,
+                   MAX(CASE WHEN t.type = 'payment' THEN t.created_at END) AS last_paid
+            FROM customers c
+            LEFT JOIN transactions t
+              ON t.customer_id = c.id AND t.deleted = 0
+            GROUP BY c.id
+            """
+        ).fetchall()
+
+        today_d = datetime.now(timezone.utc).date()
+        top_debtors = []
+        oldest_name = None
+        oldest_days = 0
+        for r in cust_rows:
+            bal = int(r["balance"])
+            if bal <= 0:
+                continue
+            last_paid = r["last_paid"]
+            if last_paid:
+                paid_d = datetime.fromisoformat(last_paid).date()
+                days = max(0, (today_d - paid_d).days)
+            else:
+                # never paid -> treat as oldest
+                days = 10 ** 6
+            top_debtors.append({
+                "customer": r["customer"],
+                "balance": bal,
+                "last_paid_days": None if days == 10 ** 6 else days,
+            })
+            if days > oldest_days:
+                oldest_days = days
+                oldest_name = r["customer"]
+
+        top_debtors.sort(key=lambda d: d["balance"], reverse=True)
+        top_debtors = top_debtors[:3]
+        # "never paid" is reported as a large sentinel; clamp for display.
+        if oldest_days >= 10 ** 6:
+            oldest_days = 0
+
         return {
             "total_outstanding": int(row["credit"]) - int(row["paid"]),
             "customer_count": int(row["customer_count"]),
             "entries_today": int(row["entries_today"]),
+            "week_credit": int(row["week_credit"]),
+            "week_received": int(row["week_received"]),
+            "oldest_unpaid_customer": oldest_name,
+            "oldest_unpaid_days": oldest_days,
+            "top_debtors": top_debtors,
         }
     finally:
         conn.close()

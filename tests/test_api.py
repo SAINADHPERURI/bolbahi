@@ -121,7 +121,14 @@ def test_ledger_newest_first(client):
 
 def test_summary(client):
     s0 = client.get("/api/summary").json()
-    assert s0 == {"total_outstanding": 0, "customer_count": 0, "entries_today": 0}
+    assert s0["total_outstanding"] == 0
+    assert s0["customer_count"] == 0
+    assert s0["entries_today"] == 0
+    assert s0["week_credit"] == 0
+    assert s0["week_received"] == 0
+    assert s0["oldest_unpaid_customer"] is None
+    assert s0["oldest_unpaid_days"] == 0
+    assert s0["top_debtors"] == []
     # add a credit 150 and a payment 50 for Ramu, plus a credit for Sita
     client.post("/api/entries", json={"customer": "Ramu", "amount": 150, "type": "credit"})
     client.post("/api/entries", json={"customer": "Ramu", "amount": 50, "type": "payment"})
@@ -130,6 +137,38 @@ def test_summary(client):
     assert s["total_outstanding"] == 300  # (150-50) + 200
     assert s["customer_count"] == 2
     assert s["entries_today"] == 3
+
+
+def test_summary_extras(client):
+    """New Home-screen summary fields are computed from real data."""
+    # Ramu owes 100 (150 credit - 50 paid today); Sita owes 200 (credit today).
+    client.post("/api/entries", json={"customer": "Ramu", "amount": 150, "type": "credit"})
+    client.post("/api/entries", json={"customer": "Ramu", "amount": 50, "type": "payment"})
+    client.post("/api/entries", json={"customer": "Sita", "amount": 200, "type": "credit"})
+    s = client.get("/api/summary").json()
+    # week_credit = 150 + 200 = 350 ; week_received = 50
+    assert s["week_credit"] == 350
+    assert s["week_received"] == 50
+    # both paid/created today, so oldest_unpaid_days is 0
+    assert s["oldest_unpaid_days"] == 0
+    assert s["oldest_unpaid_customer"] in {"Ramu", "Sita"}
+    # top debtors sorted by balance desc, capped at 3
+    assert [d["customer"] for d in s["top_debtors"]] == ["Sita", "Ramu"]
+    assert s["top_debtors"][0]["balance"] == 200
+    assert s["top_debtors"][1]["balance"] == 100
+
+
+def test_summary_oldest_unpaid(client):
+    """oldest_unpaid reflects the customer whose last payment was longest ago."""
+    # Mohan: credit 500 today, never paid -> oldest (no payment).
+    client.post("/api/entries", json={"customer": "Mohan", "amount": 500, "type": "credit"})
+    # Sita: credit 200 today + a payment today -> last_paid today.
+    client.post("/api/entries", json={"customer": "Sita", "amount": 200, "type": "credit"})
+    client.post("/api/entries", json={"customer": "Sita", "amount": 50, "type": "payment"})
+    s = client.get("/api/summary").json()
+    # Mohan never paid -> reported as oldest with days 0 (sentinel clamped).
+    assert s["oldest_unpaid_customer"] == "Mohan"
+    assert s["oldest_unpaid_days"] == 0
 
 
 def test_delete_entry_soft(client):
