@@ -1,0 +1,18 @@
+# One command to run the whole app:  docker compose up --build
+# No .env file is required — the app starts with no secrets.
+services:
+  bolbahi:
+    build: .
+    ports:
+      - "3000:3000"
+    volumes:
+      # Named volume keeps the SQLite database across restarts.
+      - bolbahi_data:/data
+    environment:
+      # Optional: set ANTHROPIC_API_KEY here (or via .env) to enable /api/parse-llm.
+      # The app runs fine without it; the rule-based parser is the default.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    restart: unless-stopped
+
+volumes:
+  bolbahi_data:
