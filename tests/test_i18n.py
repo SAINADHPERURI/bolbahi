@@ -94,3 +94,18 @@ def test_all_keys_present_in_every_language():
     for lang in ("en", "hi", "te"):
         assert set(d[lang].keys()) == en, (
             f"{lang} key set differs from en")
+
+
+def test_no_english_leaks_into_indic():
+    """hi/te values must not contain Latin letters (brand + ₹ + {placeholders}
+    are the only allowed exceptions)."""
+    d = _load_dict()
+    ph = re.compile(r"\{(\w+)\}")
+    offenders = {}
+    for lang in ("hi", "te"):
+        for k, v in d[lang].items():
+            s = ph.sub("", v)                 # drop {placeholders}
+            s = s.replace("Bolbahi", "")      # brand is allowed
+            if re.search(r"[A-Za-z]", s):
+                offenders.setdefault(lang, []).append(k)
+    assert not offenders, f"English leaked into indic: {offenders}"

@@ -110,6 +110,10 @@ function applyStaticI18n() {
   document.querySelectorAll("[data-i18n-aria]").forEach((el) => {
     el.setAttribute("aria-label", tr(el.getAttribute("data-i18n-aria")));
   });
+  document.querySelectorAll("[data-i18n-title]").forEach((el) => {
+    el.setAttribute("title", tr(el.getAttribute("data-i18n-title")));
+  });
+  document.title = tr("brand");
 }
 
 // ---------- 3. THEME ----------

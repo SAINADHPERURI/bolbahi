@@ -89,8 +89,8 @@
 
       <!-- Typed fallback -->
       <div class="typed">
-        <input id="typedInput" type="text" placeholder="ya type karein…"
-               aria-label="Type an entry" autocomplete="off" data-i18n-ph="typed_placeholder" />
+        <input id="typedInput" type="text" placeholder="or type here…"
+               aria-label="Type an entry" autocomplete="off" data-i18n-ph="typed_placeholder" data-i18n-aria="aria_type_entry" />
         <button id="sendBtn" class="send-btn" aria-label="Send" data-i18n-aria="send">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" aria-hidden="true">
             <path d="M4 12l16-8-6 16-2-6-6-2z" fill="currentColor"/>
@@ -153,7 +153,7 @@
             <div class="pp-stat"><span class="pp-num" id="ppDays">0</span><span class="pp-lbl" data-i18n="pp_days">days</span></div>
           </div>
           <button id="shareBtn" class="btn-ghost pp-share" disabled
-                  title="Coming soon" data-i18n="pp_share">Share with lender (coming soon)</button>
+                  title="Coming soon" data-i18n="pp_share" data-i18n-title="coming_soon">Share with lender (coming soon)</button>
         </div>
       </section>
 
@@ -162,7 +162,7 @@
         <div class="panel-head">
           <h2 data-i18n="customers_title">Customers</h2>
           <input id="custSearch" class="search hidden" type="search"
-                 placeholder="Dhundo…" aria-label="Search customers" data-i18n-ph="search_placeholder" />
+                 placeholder="Search…" aria-label="Search customers" data-i18n-ph="search_placeholder" data-i18n-aria="aria_search" />
         </div>
         <div id="customersList" class="customers"></div>
       </section>
@@ -199,19 +199,19 @@
       </label>
 
       <!-- Credit/Payment segmented switch -->
-      <div class="segment" role="group" aria-label="Entry type">
+      <div class="segment" role="group" aria-label="Entry type" data-i18n-aria="aria_entry_type">
         <button id="typeCredit" class="seg-credit" aria-pressed="true" data-i18n="type_credit">Credit</button>
         <button id="typePayment" class="seg-payment" aria-pressed="false" data-i18n="type_payment">Payment</button>
       </div>
 
       <div class="amount-row">
         <span class="rupee">₹</span>
-        <input id="cfAmount" type="number" min="0" class="amount-input" aria-label="Amount" />
+        <input id="cfAmount" type="number" min="0" class="amount-input" aria-label="Amount" data-i18n-aria="aria_amount" />
       </div>
 
       <div class="two-col">
-        <label class="field"><span data-i18n="field_item">Item</span><input id="cfItem" type="text" placeholder="optional" /></label>
-        <label class="field"><span data-i18n="field_quantity">Quantity</span><input id="cfQuantity" type="text" placeholder="optional" /></label>
+        <label class="field"><span data-i18n="field_item">Item</span><input id="cfItem" type="text" placeholder="optional" data-i18n-ph="optional" /></label>
+        <label class="field"><span data-i18n="field_quantity">Quantity</span><input id="cfQuantity" type="text" placeholder="optional" data-i18n-ph="optional" /></label>
       </div>
 
       <!-- Confidence meter -->
@@ -237,13 +237,13 @@
           <h2 id="custModalTitle">History</h2>
           <span class="cm-balance" id="cmBalance"></span>
         </div>
-        <button class="icon-btn cm-close" id="custClose" aria-label="Close">
+        <button class="icon-btn cm-close" id="custClose" aria-label="Close" data-i18n-aria="aria_close">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
         </button>
       </div>
       <div id="custTimeline" class="timeline"></div>
       <button id="reminderBtn" class="btn-ghost reminder" disabled
-              title="Coming soon: WhatsApp reminder">Send reminder</button>
+              title="Coming soon: WhatsApp reminder" data-i18n="send_reminder" data-i18n-title="coming_soon">Send reminder</button>
     </div>
   </div>
 
