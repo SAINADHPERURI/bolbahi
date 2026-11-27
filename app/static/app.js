@@ -47,10 +47,14 @@ const els = {
   recentList: $("recentList"),
   ppRing: $("ppRing"), ppRate: $("ppRate"), ppStatus: $("ppStatus"),
   ppActive: $("ppActive"), ppEntries: $("ppEntries"), ppDays: $("ppDays"),
-  hRing: $("hRing"), hRate: $("hRate"), hStatus: $("hStatus"),
+  hRate: $("hRate"), hStatus: $("hStatus"),
+  hBar: $("hBar"), hNext: $("hNext"),
+  onboarding: $("onboarding"), obDemoBtn: $("obDemoBtn"),
+  statTrend: $("statTrend"),
+  insightChip: $("insightChip"), insightText: $("insightText"),
+  collectList: $("collectList"),
   menuBtn: $("menuBtn"), drawer: $("drawer"), drawerClose: $("drawerClose"),
   drawerBackdrop: $("drawerBackdrop"),
-  homeEmpty: $("homeEmpty"), homeLoadDemo: $("homeLoadDemo"),
   chart: $("chart"), chartEmpty: $("chartEmpty"),
   setLang: $("setLang"), setThemeLight: $("setThemeLight"), setThemeDark: $("setThemeDark"),
   voiceSelect: $("voiceSelect"), voiceTestBtn: $("voiceTestBtn"),
@@ -503,10 +507,97 @@ async function refreshStats() {
     countUp(els.statOutstanding, s.total_outstanding, "₹");
     countUp(els.statCustomers, s.customer_count);
     countUp(els.statToday, s.entries_today);
-    // Home empty state: visible only when the shop has no data at all.
-    const empty = s.customer_count === 0 && s.total_outstanding === 0;
-    els.homeEmpty.classList.toggle("hidden", !empty);
+    renderTrend(s);
+    renderOnboarding(s);
+    renderCollect(s);
+    renderInsight(s);
   } catch (_) {}
+}
+
+// Trend line on the primary KPI: net change vs the previous 7 days.
+// week_credit - week_received is this week's net new credit; compare it to the
+// outstanding to phrase "up/down vs last 7 days". We only have this-week data,
+// so we show the direction of this week's net movement.
+function renderTrend(s) {
+  if (!els.statTrend) return;
+  const net = (s.week_credit || 0) - (s.week_received || 0);
+  const has = (s.week_credit || 0) > 0 || (s.week_received || 0) > 0;
+  if (!has) { els.statTrend.classList.add("hidden"); return; }
+  els.statTrend.classList.remove("hidden");
+  if (net > 0) {
+    els.statTrend.className = "stat-trend up";
+    els.statTrend.textContent = tr("trend_up", { amount: fmt(net) });
+  } else if (net < 0) {
+    els.statTrend.className = "stat-trend down";
+    els.statTrend.textContent = tr("trend_down", { amount: fmt(Math.abs(net)) });
+  } else {
+    els.statTrend.className = "stat-trend flat";
+    els.statTrend.textContent = tr("trend_flat");
+  }
+}
+
+// Onboarding strip: visible only while the ledger is empty.
+function renderOnboarding(s) {
+  if (!els.onboarding) return;
+  const empty = (s.customer_count || 0) === 0 && (s.total_outstanding || 0) === 0
+    && (s.week_credit || 0) === 0;
+  els.onboarding.classList.toggle("hidden", !empty);
+}
+
+// "Collect from" — top 3 debtors with avatar, name, balance, last-paid.
+function renderCollect(s) {
+  if (!els.collectList) return;
+  els.collectList.textContent = "";
+  const list = s.top_debtors || [];
+  if (!list.length) {
+    const p = document.createElement("p");
+    p.className = "collect-empty";
+    p.textContent = tr("collect_empty");
+    els.collectList.appendChild(p);
+    return;
+  }
+  for (const d of list) {
+    const row = document.createElement("div");
+    row.className = "collect-row";
+    const av = document.createElement("div");
+    av.className = "avatar";
+    av.style.background = colorFor(d.customer);
+    av.textContent = d.customer.charAt(0).toUpperCase();
+    const meta = document.createElement("div");
+    meta.className = "collect-meta";
+    const name = document.createElement("div");
+    name.className = "collect-name";
+    name.textContent = d.customer;
+    const sub = document.createElement("div");
+    sub.className = "collect-sub";
+    sub.textContent = d.last_paid_days == null ? tr("collect_never")
+      : tr("collect_last_paid", { n: d.last_paid_days });
+    meta.appendChild(name); meta.appendChild(sub);
+    const amt = document.createElement("span");
+    amt.className = "collect-amt";
+    amt.textContent = "₹" + fmt(d.balance);
+    row.appendChild(av); row.appendChild(meta); row.appendChild(amt);
+    row.addEventListener("click", () => showCustomer(d.customer));
+    els.collectList.appendChild(row);
+  }
+}
+
+// One-line insight computed from real data; hidden when no data.
+function renderInsight(s) {
+  if (!els.insightChip) return;
+  const has = (s.customer_count || 0) > 0;
+  if (!has) { els.insightChip.classList.add("hidden"); return; }
+  let msg = "";
+  if (s.oldest_unpaid_customer && (s.oldest_unpaid_days || 0) > 0) {
+    msg = tr("insight_oldest", { name: s.oldest_unpaid_customer, n: s.oldest_unpaid_days });
+  } else if ((s.week_received || 0) > 0) {
+    msg = tr("insight_collected", { amount: fmt(s.week_received) });
+  } else if ((s.week_credit || 0) > 0) {
+    msg = tr("insight_week_credit", { amount: fmt(s.week_credit) });
+  }
+  if (!msg) { els.insightChip.classList.add("hidden"); return; }
+  els.insightText.textContent = msg;
+  els.insightChip.classList.remove("hidden");
 }
 
 // ---------- 10b. CREDIT PASSPORT ----------
@@ -530,10 +621,18 @@ async function refreshPassport() {
     els.ppEntries.textContent = fmt(p.total_entries);
     els.ppDays.textContent = fmt(p.days_active);
     setRing(els.ppRing, p.repayment_rate);
-    // Home summary card
+    // Home summary: progress bar toward Lender-ready (entries/30, cap 100%)
     els.hRate.textContent = p.repayment_rate + "%";
     els.hStatus.textContent = tr(statusKey);
-    setRing(els.hRing, p.repayment_rate);
+    const pct = Math.min(100, Math.round((p.total_entries / 30) * 100));
+    if (els.hBar) els.hBar.style.width = pct + "%";
+    if (els.hNext) {
+      if (p.total_entries >= 30) {
+        els.hNext.textContent = tr("passport_ready");
+      } else {
+        els.hNext.textContent = tr("passport_more", { n: 30 - p.total_entries });
+      }
+    }
   } catch (_) {}
 }
 
@@ -898,7 +997,7 @@ els.menuBtn.addEventListener("click", toggleDrawer);
 els.drawerClose.addEventListener("click", closeDrawer);
 els.drawerBackdrop.addEventListener("click", closeDrawer);
 els.drawerLinks.forEach((a) => a.addEventListener("click", () => closeDrawer()));
-if (els.homeLoadDemo) els.homeLoadDemo.addEventListener("click", loadDemo);
+if (els.obDemoBtn) els.obDemoBtn.addEventListener("click", loadDemo);
 els.sendBtn.addEventListener("click", () => { const v = els.typedInput.value; els.typedInput.value = ""; handleUtterance(v); });
 els.typedInput.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); els.sendBtn.click(); } });
 els.chips.addEventListener("click", (e) => {
@@ -940,6 +1039,6 @@ function init() {
   applyRoute(currentRoute(), false);
   if (!RecognitionCtor) setStatus(tr("mic_unsupported"), "error");
   // page-load stagger
-  document.querySelectorAll(".stat, .panel, .voice-stage").forEach((el) => el.classList.add("reveal"));
+  document.querySelectorAll(".hero, .onboarding, .stat, .panel, .insight").forEach((el) => el.classList.add("reveal"));
 }
 init();
