@@ -1,86 +1,59 @@
-/* Bolbahi frontend — vanilla JS, no dependencies.
- *
- * Flow:
- *   speak/type -> POST /api/parse -> show CONFIRM card -> speak it aloud
- *   -> user confirms (tap or say "haan") -> POST /api/entries -> refresh.
- *   Balance queries -> POST /api/query -> show + speak (no confirm step).
- *
- * Everything degrades gracefully: if the mic or speech is unavailable, the
- * typed input keeps working. User text is always rendered with textContent
- * (never innerHTML) so nothing is injected as HTML.
- */
-
+/* =========================================================================
+   Bolbahi frontend — "Digital Khata"
+   Vanilla JS, no dependencies. Sections:
+     1 state/DOM · 2 helpers · 3 theme · 4 language/chips · 5 speech ·
+     6 core flow · 7 confirm sheet · 8 balance · 9 voice confirm ·
+     10 summary · 11 customers · 12 ledger+undo · 13 events · 14 init
+   User text is always rendered with textContent (never innerHTML).
+   ========================================================================= */
 "use strict";
 
-// ---------------------------------------------------------------------------
-// 1. STATE + DOM SHORTCUTS
-// ---------------------------------------------------------------------------
+// ---------- 1. STATE + DOM ----------
 const state = {
   lang: localStorage.getItem("bolbahi_lang") || "hi-IN",
-  pending: null,      // parsed entry awaiting confirmation
-  saving: false,      // prevents double-saves
-  recognition: null,  // SpeechRecognition instance (if available)
+  pending: null,        // parsed entry awaiting confirmation
+  pendingType: "credit",// segmented switch value
+  saving: false,
+  recognition: null,
   listening: false,
+  lastEntryId: null,    // for the 10s undo link
+  undoTimer: null,
 };
-
 const $ = (id) => document.getElementById(id);
-
 const els = {
-  micBtn: $("micBtn"),
-  micLabel: $("micLabel"),
-  transcriptBox: $("transcriptBox"),
-  transcriptPlaceholder: $("transcriptPlaceholder"),
-  statusMsg: $("statusMsg"),
-  typedInput: $("typedInput"),
-  sendBtn: $("sendBtn"),
-  chips: $("chips"),
-  langSelect: $("langSelect"),
-
-  confirmCard: $("confirmCard"),
-  confirmTitle: $("confirmTitle"),
-  cfCustomer: $("cfCustomer"),
-  cfType: $("cfType"),
-  cfAmount: $("cfAmount"),
-  cfItem: $("cfItem"),
-  cfQuantity: $("cfQuantity"),
-  cfConfidence: $("cfConfidence"),
-  confirmBtn: $("confirmBtn"),
-  cancelBtn: $("cancelBtn"),
-
-  balanceCard: $("balanceCard"),
-  balanceTitle: $("balanceTitle"),
-  balanceAmount: $("balanceAmount"),
-  balanceReply: $("balanceReply"),
-
-  customersList: $("customersList"),
-  historyBox: $("historyBox"),
-  historyTitle: $("historyTitle"),
-  historyList: $("historyList"),
-  ledgerBody: $("ledgerBody"),
-
-  statOutstanding: $("statOutstanding"),
-  statCustomers: $("statCustomers"),
-  statToday: $("statToday"),
-  toast: $("toast"),
-  heroHint: $("heroHint"),
+  themeToggle: $("themeToggle"), langSelect: $("langSelect"),
+  micBtn: $("micBtn"), micLabel: $("micLabel"),
+  transcriptBox: $("transcriptBox"), transcriptPlaceholder: $("transcriptPlaceholder"),
+  heroHint: $("heroHint"), chips: $("chips"),
+  typedInput: $("typedInput"), sendBtn: $("sendBtn"), statusMsg: $("statusMsg"),
+  statOutstanding: $("statOutstanding"), statCustomers: $("statCustomers"),
+  statToday: $("statToday"), custSearch: $("custSearch"), customersList: $("customersList"),
+  undoBar: $("undoBar"), undoBtn: $("undoBtn"), ledgerList: $("ledgerList"),
+  confirmModal: $("confirmModal"), cfAvatar: $("cfAvatar"), sourceBadge: $("sourceBadge"),
+  cfCustomer: $("cfCustomer"), typeCredit: $("typeCredit"), typePayment: $("typePayment"),
+  cfAmount: $("cfAmount"), cfItem: $("cfItem"), cfQuantity: $("cfQuantity"),
+  confBar: $("confBar"), confHint: $("confHint"),
+  confirmBtn: $("confirmBtn"), cancelBtn: $("cancelBtn"),
+  custModal: $("custModal"), cmAvatar: $("cmAvatar"), custModalTitle: $("custModalTitle"),
+  cmBalance: $("cmBalance"), custClose: $("custClose"), custTimeline: $("custTimeline"),
+  reminderBtn: $("reminderBtn"), toast: $("toast"),
 };
 
-// Language-aware example chips + hero hint.
 const CHIPS = {
   "hi-IN": [
-    "Ramu ko 150 udhaar",
-    "Sita ne 200 diye",
-    "Ramu ka kitna baaki hai?",
+    { t: "Ramu ko 150 udhaar", k: "credit" },
+    { t: "Sita ne 200 diye", k: "payment" },
+    { t: "Ramu ka kitna baaki hai?", k: "query" },
   ],
   "te-IN": [
-    "Ravi ki 100 rupayalu udhaar ivvandi",
-    "Sita ne 200 rupaye diye",
-    "Ramu ki balance entha?",
+    { t: "Ravi ki 100 rupayalu udhaar ivvandi", k: "credit" },
+    { t: "Sita ne 200 rupaye diye", k: "payment" },
+    { t: "Ramu ki balance entha?", k: "query" },
   ],
   "en-IN": [
-    "Ramu took 150 credit",
-    "Sita paid 200",
-    "Ramu ka kitna baaki hai?",
+    { t: "Ramu took 150 credit", k: "credit" },
+    { t: "Sita paid 200", k: "payment" },
+    { t: "Ramu ka kitna baaki hai?", k: "query" },
   ],
 };
 const HINTS = {
@@ -88,552 +61,478 @@ const HINTS = {
   "te-IN": "Nokandi cheppandi: Ramu ko 2 kilo chawal, 150 udhaar",
   "en-IN": "Tap and say: Ramu ko 2 kilo chawal, 150 udhaar",
 };
+const AVATAR_COLORS = ["#0F766E", "#B45309", "#7C3AED", "#BE123C",
+  "#0369A1", "#15803D", "#C2410C", "#A21CAF"];
 
-// ---------------------------------------------------------------------------
-// 2. SMALL HELPERS
-// ---------------------------------------------------------------------------
+// ---------- 2. HELPERS ----------
 async function api(path, options) {
   const res = await fetch(path, options);
   if (!res.ok) {
-    // Surface a readable error instead of a blank screen.
     let detail = res.statusText;
     try { detail = (await res.json()).detail || detail; } catch (_) {}
     throw new Error(detail || ("HTTP " + res.status));
   }
   return res.json();
 }
-
 function setStatus(msg, kind) {
   els.statusMsg.textContent = msg || "";
   els.statusMsg.className = "status-msg" + (kind ? " " + kind : "");
 }
-
-// Transient toast (success/error). Auto-hides after ~2.5s.
 let toastTimer = null;
 function toast(msg, kind) {
-  if (!els.toast) return;
   els.toast.textContent = msg;
   els.toast.className = "toast" + (kind === "error" ? " error" : "");
+  requestAnimationFrame(() => els.toast.classList.add("show"));
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => els.toast.classList.add("hidden"), 2500);
+  toastTimer = setTimeout(() => els.toast.classList.remove("show"), 2600);
 }
+function colorFor(name) {
+  let h = 0;
+  for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
+  return AVATAR_COLORS[h % AVATAR_COLORS.length];
+}
+function relDay(iso) {
+  if (!iso) return "";
+  const d = new Date(iso); const now = new Date();
+  const day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((day(now) - day(d)) / 86400000);
+  if (diff <= 0) return "aaj";
+  if (diff === 1) return "kal";
+  return diff + " din pehle";
+}
+function dayLabel(iso) {
+  const d = new Date(iso); const now = new Date();
+  const day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((day(now) - day(d)) / 86400000);
+  if (diff <= 0) return "Aaj";
+  if (diff === 1) return "Kal";
+  return d.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+}
+const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-// Render the example chips + hero hint for the current language.
+// ---------- 3. THEME ----------
+function applyTheme(theme) {
+  document.documentElement.setAttribute("data-theme", theme);
+  els.themeToggle.setAttribute("aria-pressed", theme === "dark");
+  localStorage.setItem("bolbahi_theme", theme);
+}
+function initTheme() {
+  const saved = localStorage.getItem("bolbahi_theme");
+  const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+  applyTheme(saved || (prefersDark ? "dark" : "light"));
+}
+els.themeToggle.addEventListener("click", () => {
+  applyTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark");
+});
+
+// ---------- 4. LANGUAGE + CHIPS ----------
 function renderChips() {
   els.chips.textContent = "";
-  for (const text of CHIPS[state.lang] || CHIPS["hi-IN"]) {
+  for (const c of CHIPS[state.lang] || CHIPS["hi-IN"]) {
     const b = document.createElement("button");
-    b.className = "chip";
-    b.dataset.text = text;
-    b.textContent = text;
+    b.className = "chip"; b.dataset.text = c.t;
+    const ic = document.createElement("span");
+    ic.className = "c-ic"; ic.innerHTML = chipIcon(c.k);
+    b.appendChild(ic);
+    b.appendChild(document.createTextNode(c.t));
     els.chips.appendChild(b);
   }
-  if (els.heroHint) {
-    els.heroHint.textContent = "";
-    els.heroHint.appendChild(document.createTextNode(
-      (HINTS[state.lang] || HINTS["hi-IN"]).split(":")[0] + ": "));
-    const strong = document.createElement("strong");
-    strong.textContent = (HINTS[state.lang] || HINTS["hi-IN"]).split(":").slice(1).join(":").trim();
-    els.heroHint.appendChild(strong);
-  }
+  const hint = HINTS[state.lang] || HINTS["en-IN"];
+  const idx = hint.indexOf(":");
+  els.heroHint.textContent = "";
+  els.heroHint.appendChild(document.createTextNode(hint.slice(0, idx + 1) + " "));
+  const strong = document.createElement("strong");
+  strong.textContent = hint.slice(idx + 1).trim();
+  els.heroHint.appendChild(strong);
 }
-
-function setMicState(mode) {
-  // mode: idle | listening | processing | error
-  els.micBtn.classList.remove("listening", "processing", "error");
-  if (mode !== "idle") els.micBtn.classList.add(mode);
-  const labels = {
-    idle: "Tap to speak",
-    listening: "Sun raha hoon…",
-    processing: "Samajh raha hoon…",
-    error: "Mic error — tap to retry",
-  };
-  els.micLabel.textContent = labels[mode] || labels.idle;
+function chipIcon(kind) {
+  if (kind === "credit") return '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" style="color:var(--owe)"><path d="M12 19V5M6 11l6-6 6 6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  if (kind === "payment") return '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" style="color:var(--paid)"><path d="M12 5v14M6 13l6 6 6-6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  return '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" style="color:var(--brand)"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="16.5" r="1" fill="currentColor"/></svg>';
 }
-
-// Pick a speech voice matching the selected language, else default.
-function pickVoice() {
-  if (!("speechSynthesis" in window)) return null;
-  const voices = window.speechSynthesis.getVoices();
-  const exact = voices.find((v) => v.lang === state.lang);
-  if (exact) return exact;
-  const base = state.lang.split("-")[0];
-  return voices.find((v) => v.lang && v.lang.startsWith(base)) || null;
-}
-
-// Speak a short reply aloud (no-op if speech is unavailable).
-function speak(text) {
-  if (!text || !("speechSynthesis" in window)) return;
-  try {
-    window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = state.lang;
-    const v = pickVoice();
-    if (v) u.voice = v;
-    u.rate = 0.98;
-    window.speechSynthesis.speak(u);
-  } catch (_) {
-    /* speech is best-effort; never break the app */
-  }
-}
-
-// ---------------------------------------------------------------------------
-// 3. LANGUAGE SELECTOR (persisted)
-// ---------------------------------------------------------------------------
 function applyLang() {
   els.langSelect.value = state.lang;
   localStorage.setItem("bolbahi_lang", state.lang);
   if (state.recognition) state.recognition.lang = state.lang;
   renderChips();
 }
-
 els.langSelect.addEventListener("change", () => {
-  state.lang = els.langSelect.value;
-  applyLang();
+  state.lang = els.langSelect.value; applyLang();
 });
 
-// ---------------------------------------------------------------------------
-// 4. CORE: take an utterance -> parse -> confirm card OR balance card
-// ---------------------------------------------------------------------------
+// ---------- 5. SPEECH ----------
+function setMicState(mode) {
+  els.micBtn.classList.remove("listening", "processing", "error");
+  if (mode !== "idle") els.micBtn.classList.add(mode);
+  els.micBtn.setAttribute("aria-pressed", mode === "listening");
+  const labels = { idle: "Tap to speak", listening: "Listening…",
+    processing: "Samajh raha hoon…", error: "Mic error — tap to retry" };
+  els.micLabel.textContent = labels[mode] || labels.idle;
+}
+function pickVoice() {
+  if (!("speechSynthesis" in window)) return null;
+  const voices = window.speechSynthesis.getVoices();
+  return voices.find((v) => v.lang === state.lang)
+    || voices.find((v) => v.lang && v.lang.startsWith(state.lang.split("-")[0])) || null;
+}
+function speak(text) {
+  if (!text || !("speechSynthesis" in window)) return;
+  try {
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = state.lang;
+    const v = pickVoice(); if (v) u.voice = v;
+    u.rate = 0.98; window.speechSynthesis.speak(u);
+  } catch (_) {}
+}
+
+// ---------- 6. CORE FLOW ----------
 async function handleUtterance(text) {
   text = (text || "").trim();
   if (!text) return;
-
-  // Show the transcript (works for both voice and typed input).
   els.transcriptPlaceholder.classList.add("hidden");
   els.transcriptBox.textContent = text;
-  setStatus("");
-  setMicState("processing");
-
+  setStatus(""); setMicState("processing");
   try {
-    const parsed = await api("/api/parse", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
+    const p = await api("/api/parse", {
+      method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ text }),
     });
-
-    if (parsed.intent === "balance_query") {
-      await runQuery(text);
-      setMicState("idle");
-      return;
-    }
-
-    if (parsed.intent === "unknown" || parsed.confidence < 0.4) {
+    if (p.intent === "balance_query") { await runQuery(text); setMicState("idle"); return; }
+    if (p.intent === "unknown" || p.confidence < 0.4) {
       setStatus("Samajh nahi aaya, dobara boliye.", "error");
-      setMicState("idle");
       speak("Samajh nahi aaya, dobara boliye.");
-      els.typedInput.focus();
-      return;
+      els.typedInput.focus(); setMicState("idle"); return;
     }
-
-    // add_credit / add_payment -> show the editable confirm card.
-    showConfirmCard(parsed, text);
+    showConfirm(p);
     setMicState("idle");
   } catch (err) {
-    setStatus("Kuch galat ho gaya: " + err.message, "error");
-    setMicState("error");
+    setStatus("Kuch galat ho gaya: " + err.message, "error"); setMicState("error");
   }
 }
 
-// ---------------------------------------------------------------------------
-// 5. CONFIRM CARD
-// ---------------------------------------------------------------------------
-function showConfirmCard(parsed, rawText) {
-  state.pending = parsed;
-  state.saving = false;
+// ---------- 7. CONFIRM SHEET ----------
+function setType(t) {
+  state.pendingType = t;
+  els.typeCredit.setAttribute("aria-pressed", t === "credit");
+  els.typePayment.setAttribute("aria-pressed", t === "payment");
+}
+function showConfirm(p) {
+  state.pending = p; state.saving = false;
   els.confirmBtn.disabled = false;
-
-  els.cfCustomer.value = parsed.customer || "";
-  els.cfType.value = parsed.intent === "add_payment" ? "payment" : "credit";
-  els.cfAmount.value = parsed.amount != null ? parsed.amount : "";
-  els.cfItem.value = parsed.item || "";
-  els.cfQuantity.value = parsed.quantity || "";
-  els.cfConfidence.textContent =
-    "Confidence: " + Math.round((parsed.confidence || 0) * 100) + "%";
-
-  const who = parsed.customer || "Customer";
-  const amt = parsed.amount != null ? parsed.amount : "";
-  els.confirmTitle.textContent = "Confirm karein";
-  els.confirmCard.classList.remove("hidden");
-  els.balanceCard.classList.add("hidden");
-
-  // Read the card aloud: "Ramu, 150 rupaye udhaar. Sahi hai?"
-  const kind = els.cfType.value === "payment" ? "payment" : "udhaar";
-  speak(`${who}, ${amt} rupaye ${kind}. Sahi hai?`);
-
-  // Scroll the card into view on small screens.
-  els.confirmCard.scrollIntoView({ behavior: "smooth", block: "center" });
+  els.cfCustomer.value = p.customer || "";
+  els.cfAmount.value = p.amount != null ? p.amount : "";
+  els.cfItem.value = p.item || "";
+  els.cfQuantity.value = p.quantity || "";
+  setType(p.intent === "add_payment" ? "payment" : "credit");
+  els.cfAvatar.textContent = (p.customer || "?").charAt(0).toUpperCase();
+  els.cfAvatar.style.background = colorFor(p.customer || "?");
+  els.sourceBadge.textContent = "Rules";
+  const conf = Math.round((p.confidence || 0) * 100);
+  els.confBar.style.width = conf + "%";
+  els.confHint.textContent = conf < 50 ? "Please check — kam confidence hai" : "";
+  openModal(els.confirmModal);
+  const kind = state.pendingType === "payment" ? "payment" : "udhaar";
+  speak(`${p.customer || ""}, ${p.amount != null ? p.amount : ""} rupaye ${kind}. Sahi hai?`);
+  els.cfCustomer.focus();
 }
-
-function hideConfirmCard() {
-  els.confirmCard.classList.add("hidden");
-  state.pending = null;
-}
+function openModal(m) { m.classList.remove("hidden"); }
+function closeModal(m) { m.classList.add("hidden"); }
 
 async function confirmSave() {
   if (state.saving || !state.pending) return;
   const customer = els.cfCustomer.value.trim();
   const amount = parseInt(els.cfAmount.value, 10);
   if (!customer) { setStatus("Customer ka naam chahiye.", "error"); return; }
-  if (isNaN(amount) || amount < 0) {
-    setStatus("Sahi amount daaliye.", "error");
-    return;
-  }
-
-  state.saving = true;
-  els.confirmBtn.disabled = true; // prevent double-save
+  if (isNaN(amount) || amount < 0) { setStatus("Sahi amount daaliye.", "error"); return; }
+  state.saving = true; els.confirmBtn.disabled = true;
   setStatus("Save kar raha hoon…");
-
   try {
     const entry = await api("/api/entries", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
+      method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        customer,
-        amount,
-        type: els.cfType.value,
+        customer, amount, type: state.pendingType,
         item: els.cfItem.value.trim() || null,
         quantity: els.cfQuantity.value.trim() || null,
         raw_text: state.pending.raw,
       }),
     });
     setStatus("Save ho gaya ✅", "ok");
-    const kindLabel = entry.type === "payment" ? "payment" : "udhaar";
-    toast(`Saved: ${entry.customer}, ₹${entry.amount} ${kindLabel}`);
+    toast(`Saved: ${entry.customer}, ₹${entry.amount} ${entry.type === "payment" ? "payment" : "udhaar"}`);
     speak(entry.spoken_reply || "Save ho gaya.");
-    hideConfirmCard();
+    closeModal(els.confirmModal);
+    state.pending = null;
+    showUndo(entry.id);
     await refreshAll();
   } catch (err) {
     setStatus("Save nahi hua: " + err.message, "error");
     toast("Save nahi hua: " + err.message, "error");
-    state.saving = false;
-    els.confirmBtn.disabled = false;
+    state.saving = false; els.confirmBtn.disabled = false;
   }
 }
 
-// ---------------------------------------------------------------------------
-// 6. BALANCE QUERY
-// ---------------------------------------------------------------------------
+// ---------- 8. BALANCE QUERY ----------
 async function runQuery(text) {
   try {
     const q = await api("/api/query", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
+      method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ text }),
     });
     if (!q.handled) {
       setStatus("Samajh nahi aaya, dobara boliye.", "error");
-      speak("Samajh nahi aaya, dobara boliye.");
-      return;
+      speak("Samajh nahi aaya, dobara boliye."); return;
     }
-    els.balanceTitle.textContent = q.customer + " ka balance";
-    els.balanceAmount.textContent = "₹" + q.balance;
-    els.balanceReply.textContent = q.spoken_reply;
-    els.balanceCard.classList.remove("hidden");
-    els.confirmCard.classList.add("hidden");
+    toast(q.spoken_reply);
+    setStatus(q.spoken_reply, "ok");
     speak(q.spoken_reply);
-    els.balanceCard.scrollIntoView({ behavior: "smooth", block: "center" });
-  } catch (err) {
-    setStatus("Query fail: " + err.message, "error");
-  }
+  } catch (err) { setStatus("Query fail: " + err.message, "error"); }
 }
 
-// ---------------------------------------------------------------------------
-// 7. VOICE INPUT (Web Speech API) + spoken confirm
-// ---------------------------------------------------------------------------
-const RecognitionCtor =
-  window.SpeechRecognition || window.webkitSpeechRecognition;
-
+// ---------- 9. VOICE CONFIRM ----------
+const RecognitionCtor = window.SpeechRecognition || window.webkitSpeechRecognition;
 function setupRecognition() {
   if (!RecognitionCtor) {
-    setStatus("Is browser me mic support nahi hai — type karke use karein.",
-      "error");
+    setStatus("Is browser me mic support nahi hai — type karke use karein.", "error");
     return;
   }
   const rec = new RecognitionCtor();
-  rec.lang = state.lang;
-  rec.interimResults = true; // live transcript while speaking
-  rec.continuous = false;
-  rec.maxAlternatives = 1;
-
-  rec.onstart = () => {
-    state.listening = true;
-    setMicState("listening");
-    setStatus("Bol raha hai… (band karne ke liye phir tap karein)");
-  };
-
-  rec.onresult = (event) => {
-    let finalText = "";
-    let interim = "";
-    for (let i = event.resultIndex; i < event.results.length; i++) {
-      const t = event.results[i][0].transcript;
-      if (event.results[i].isFinal) finalText += t;
-      else interim += t;
+  rec.lang = state.lang; rec.interimResults = true; rec.continuous = false;
+  rec.onstart = () => { state.listening = true; setMicState("listening");
+    setStatus("Bol raha hai… (band karne ke liye phir tap karein)"); };
+  rec.onresult = (e) => {
+    let finalText = "", interim = "";
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const t = e.results[i][0].transcript;
+      if (e.results[i].isFinal) finalText += t; else interim += t;
     }
-    // Live transcript in the box.
     els.transcriptPlaceholder.classList.add("hidden");
     els.transcriptBox.textContent = finalText || interim;
-
-    // If we are waiting for a spoken yes/no, handle it on final result.
-    if (finalText && state.pending && !state.saving) {
-      handleSpokenConfirmation(finalText);
-    } else if (finalText) {
-      // store for the mic-restart path
-      rec._finalText = finalText;
-    }
+    if (finalText && state.pending && !state.saving) handleSpokenConfirmation(finalText);
+    else if (finalText) rec._finalText = finalText;
   };
-
-  rec.onerror = (event) => {
-    state.listening = false;
-    setMicState("error");
+  rec.onerror = (e) => {
+    state.listening = false; setMicState("error");
     const map = {
-      "not-allowed": "Mic ki permission nahi mili. Browser settings me allow "
-        + "karein, ya type karein.",
+      "not-allowed": "Mic ki permission nahi mili. Settings me allow karein, ya type karein.",
       "service-not-allowed": "Mic service block hai. Type karke use karein.",
       "no-speech": "Kuch sunai nahi diya. Dobara tap karke boliye.",
       "audio-capture": "Mic nahi mila. Check karein mic laga hai ya nahi.",
       "network": "Network issue. Type karke use karein.",
     };
-    setStatus(map[event.error] || ("Mic error: " + event.error), "error");
+    setStatus(map[e.error] || ("Mic error: " + e.error), "error");
   };
-
   rec.onend = () => {
-    state.listening = false;
-    setMicState("idle");
-    // If mic stopped on its own with a final result that wasn't handled yet,
-    // process it now (covers the normal "speak then stop" flow).
-    if (rec._finalText) {
-      const t = rec._finalText;
-      rec._finalText = "";
-      handleUtterance(t);
-    }
+    state.listening = false; setMicState("idle");
+    if (rec._finalText) { const t = rec._finalText; rec._finalText = ""; handleUtterance(t); }
   };
-
   state.recognition = rec;
 }
-
 function toggleMic() {
-  if (!state.recognition) {
-    setStatus("Mic support nahi hai — type karein.", "error");
-    return;
-  }
-  if (state.listening) {
-    state.recognition.stop();
-    return;
-  }
-  // If a confirm card is open, the next utterance is a yes/no answer.
+  if (!state.recognition) { setStatus("Mic support nahi hai — type karein.", "error"); return; }
+  if (state.listening) { state.recognition.stop(); return; }
   setStatus("");
-  try {
-    state.recognition.lang = state.lang;
-    state.recognition.start();
-  } catch (err) {
-    setStatus("Mic start nahi hua: " + err.message, "error");
-  }
+  try { state.recognition.lang = state.lang; state.recognition.start(); }
+  catch (err) { setStatus("Mic start nahi hua: " + err.message, "error"); }
 }
-
-// Decide yes/no from a spoken confirmation.
 function handleSpokenConfirmation(text) {
   const t = text.toLowerCase();
-  const yes = ["haan", "ha", "yes", "sahi", "ok", "theek", "thik", "save",
-    "karo", "kar do"];
+  const yes = ["haan", "ha", "yes", "sahi", "ok", "theek", "thik", "save", "karo", "kar do"];
   const no = ["nahi", "nahin", "no", "cancel", "ruko", "rehne"];
-  if (yes.some((w) => t.includes(w))) {
-    setStatus("Aapne haan kaha — save kar raha hoon…", "ok");
-    confirmSave();
-  } else if (no.some((w) => t.includes(w))) {
-    setStatus("Cancel kar diya.", "");
-    speak("Theek hai, cancel kar diya.");
-    hideConfirmCard();
-  } else {
-    setStatus("Haan ya nahi boliye.", "error");
-    speak("Haan ya nahi boliye.");
-  }
+  if (yes.some((w) => t.includes(w))) { setStatus("Aapne haan kaha…", "ok"); confirmSave(); }
+  else if (no.some((w) => t.includes(w))) {
+    setStatus("Cancel kar diya.", ""); speak("Theek hai, cancel kar diya."); closeModal(els.confirmModal);
+  } else { setStatus("Haan ya nahi boliye.", "error"); speak("Haan ya nahi boliye."); }
 }
 
-// ---------------------------------------------------------------------------
-// 8. PANELS: customers, history, ledger, stats
-// ---------------------------------------------------------------------------
+// ---------- 10. SUMMARY (count-up) ----------
+function countUp(el, to) {
+  const from = parseInt(el.textContent, 10) || 0;
+  if (reduceMotion || from === to) { el.textContent = to; return; }
+  const start = performance.now(), dur = 600;
+  const step = (now) => {
+    const p = Math.min(1, (now - start) / dur);
+    el.textContent = Math.round(from + (to - from) * (1 - Math.pow(1 - p, 3)));
+    if (p < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
 async function refreshStats() {
   try {
     const s = await api("/api/summary");
-    els.statOutstanding.textContent = "₹" + s.total_outstanding;
-    els.statCustomers.textContent = s.customer_count;
-    els.statToday.textContent = s.entries_today;
-  } catch (_) { /* non-fatal */ }
+    countUp(els.statOutstanding, s.total_outstanding);
+    countUp(els.statCustomers, s.customer_count);
+    countUp(els.statToday, s.entries_today);
+  } catch (_) {}
 }
 
+// ---------- 11. CUSTOMERS ----------
+function skeleton(n) {
+  const f = document.createDocumentFragment();
+  for (let i = 0; i < n; i++) { const d = document.createElement("div"); d.className = "skeleton"; f.appendChild(d); }
+  return f;
+}
 async function refreshCustomers() {
+  els.customersList.textContent = "";
+  els.customersList.appendChild(skeleton(2));
   try {
     const list = await api("/api/customers");
     els.customersList.textContent = "";
-    if (!list.length) {
-      const p = document.createElement("p");
-      p.className = "empty";
-      p.textContent = "Abhi koi customer nahi.";
-      els.customersList.appendChild(p);
-      return;
-    }
-    for (const c of list) {
-      const row = document.createElement("div");
-      row.className = "customer-item";
-
-      const name = document.createElement("span");
-      name.textContent = c.customer;
-
-      const bal = document.createElement("span");
-      bal.className = "customer-bal " + (c.balance > 0 ? "pos"
-        : c.balance < 0 ? "neg" : "");
-      bal.textContent = "₹" + c.balance;
-
-      row.appendChild(name);
-      row.appendChild(bal);
-      row.addEventListener("click", () => showHistory(c.customer));
-      els.customersList.appendChild(row);
-    }
-  } catch (err) {
-    els.customersList.textContent = "Load error: " + err.message;
-  }
+    if (!list.length) { els.customersList.appendChild(emptyCustomers()); return; }
+    // sort by highest baaki first
+    list.sort((a, b) => b.balance - a.balance);
+    els.custSearch.classList.toggle("hidden", list.length <= 5);
+    for (const c of list) els.customersList.appendChild(customerRow(c));
+  } catch (err) { els.customersList.textContent = "Load error: " + err.message; }
 }
-
-async function showHistory(name) {
-  els.historyBox.classList.remove("hidden");
-  els.historyTitle.textContent = name + " ki history";
-  els.historyList.textContent = "";
+function customerRow(c) {
+  const row = document.createElement("div"); row.className = "cust-row";
+  const av = document.createElement("div"); av.className = "avatar";
+  av.style.background = colorFor(c.customer);
+  av.textContent = c.customer.charAt(0).toUpperCase();
+  const meta = document.createElement("div"); meta.className = "cust-meta";
+  const name = document.createElement("div"); name.className = "cust-name"; name.textContent = c.customer;
+  const sub = document.createElement("div"); sub.className = "cust-sub"; sub.textContent = relDay(c.last_at);
+  meta.appendChild(name); meta.appendChild(sub);
+  const pill = document.createElement("span");
+  if (c.balance > 0) { pill.className = "balance-pill owe"; pill.textContent = "Baaki ₹" + c.balance; }
+  else { pill.className = "balance-pill clear"; pill.textContent = "Clear ✓"; }
+  row.appendChild(av); row.appendChild(meta); row.appendChild(pill);
+  row.addEventListener("click", () => showCustomer(c.customer));
+  return row;
+}
+function emptyCustomers() {
+  const d = document.createElement("div"); d.className = "empty";
+  d.innerHTML = '<svg viewBox="0 0 64 64" width="72" height="72" fill="none"><circle cx="24" cy="24" r="10" stroke="var(--ink-soft)" stroke-width="3"/><path d="M8 54c0-9 7-16 16-16s16 7 16 16" stroke="var(--ink-soft)" stroke-width="3"/><circle cx="46" cy="22" r="7" stroke="var(--brand)" stroke-width="3"/></svg>';
+  const p = document.createElement("p"); p.textContent = "Abhi koi customer nahi. Mic dabao aur bolo!";
+  d.appendChild(p); return d;
+}
+async function showCustomer(name) {
+  els.custModalTitle.textContent = name;
+  els.cmAvatar.textContent = name.charAt(0).toUpperCase();
+  els.cmAvatar.style.background = colorFor(name);
+  els.custTimeline.textContent = "";
+  els.custTimeline.appendChild(skeleton(2));
+  openModal(els.custModal);
   try {
     const data = await api("/api/customers/" + encodeURIComponent(name));
+    els.cmBalance.textContent = data.balance > 0 ? "Baaki ₹" + data.balance : "Clear ✓";
+    els.custTimeline.textContent = "";
     if (!data.transactions.length) {
-      const li = document.createElement("li");
-      li.textContent = "Koi transaction nahi.";
-      els.historyList.appendChild(li);
-      return;
+      const p = document.createElement("p"); p.className = "cust-sub";
+      p.textContent = "Koi transaction nahi."; els.custTimeline.appendChild(p); return;
     }
     for (const t of data.transactions) {
-      const li = document.createElement("li");
-      const left = document.createElement("span");
-      left.textContent = (t.item || t.type) + " · " + t.type;
-      const right = document.createElement("strong");
-      right.textContent = "₹" + t.amount;
-      li.appendChild(left);
-      li.appendChild(right);
-      els.historyList.appendChild(li);
+      const row = document.createElement("div"); row.className = "tl-row";
+      const dot = document.createElement("span"); dot.className = "tl-dot " + t.type;
+      const meta = document.createElement("div"); meta.className = "tl-meta";
+      meta.textContent = (t.item ? t.item + " · " : "") + t.type + " · " + relDay(t.created_at);
+      const amt = document.createElement("span");
+      amt.className = "tl-amt"; amt.style.color = t.type === "credit" ? "var(--owe)" : "var(--paid)";
+      amt.textContent = (t.type === "credit" ? "+" : "−") + t.amount;
+      row.appendChild(dot); row.appendChild(meta); row.appendChild(amt);
+      els.custTimeline.appendChild(row);
     }
   } catch (err) {
-    const li = document.createElement("li");
-    li.textContent = "Load error: " + err.message;
-    els.historyList.appendChild(li);
+    els.custTimeline.textContent = "Load error: " + err.message;
   }
 }
 
+// ---------- 12. LEDGER + UNDO ----------
 async function refreshLedger() {
+  els.ledgerList.textContent = "";
+  els.ledgerList.appendChild(skeleton(3));
   try {
     const rows = await api("/api/ledger");
-    els.ledgerBody.textContent = "";
-    if (!rows.length) {
-      const tr = document.createElement("tr");
-      const td = document.createElement("td");
-      td.colSpan = 4;
-      td.className = "empty";
-      td.textContent = "Abhi koi entry nahi, bolke shuru karo.";
-      tr.appendChild(td);
-      els.ledgerBody.appendChild(tr);
-      return;
-    }
+    els.ledgerList.textContent = "";
+    if (!rows.length) { els.ledgerList.appendChild(emptyLedger()); return; }
+    let lastDay = null;
     for (const r of rows) {
-      const tr = document.createElement("tr");
-
-      const c = document.createElement("td");
-      c.textContent = r.customer;
-
-      const i = document.createElement("td");
-      i.textContent = r.item || "—";
-
-      const ty = document.createElement("td");
-      const badge = document.createElement("span");
-      badge.className = "badge " + r.type;
-      badge.textContent = r.type;
-      ty.appendChild(badge);
-
-      const a = document.createElement("td");
-      a.className = "num amount-" + r.type;
-      a.textContent = "₹" + r.amount;
-
-      tr.appendChild(c);
-      tr.appendChild(i);
-      tr.appendChild(ty);
-      tr.appendChild(a);
-      els.ledgerBody.appendChild(tr);
+      const dl = dayLabel(r.created_at);
+      if (dl !== lastDay) {
+        const h = document.createElement("div"); h.className = "day-header"; h.textContent = dl;
+        els.ledgerList.appendChild(h); lastDay = dl;
+      }
+      els.ledgerList.appendChild(ledgerRow(r));
     }
-  } catch (err) {
-    els.ledgerBody.textContent = "";
-    const tr = document.createElement("tr");
-    const td = document.createElement("td");
-    td.colSpan = 4;
-    td.className = "empty";
-    td.textContent = "Load error: " + err.message;
-    tr.appendChild(td);
-    els.ledgerBody.appendChild(tr);
-  }
+  } catch (err) { els.ledgerList.textContent = "Load error: " + err.message; }
 }
-
-async function refreshAll() {
-  // Show a small spinner in the stats strip while loading.
-  const so = els.statOutstanding;
-  const prev = so.textContent;
-  so.innerHTML = '<span class="spinner" aria-label="loading"></span>';
+function ledgerRow(r) {
+  const row = document.createElement("div"); row.className = "led-row";
+  const ic = document.createElement("span"); ic.className = "led-ic " + r.type;
+  ic.innerHTML = r.type === "credit"
+    ? '<svg viewBox="0 0 24 24" width="18" height="18" fill="none"><path d="M12 19V5M6 11l6-6 6 6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+    : '<svg viewBox="0 0 24 24" width="18" height="18" fill="none"><path d="M12 5v14M6 13l6 6 6-6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const meta = document.createElement("div"); meta.className = "led-meta";
+  const title = document.createElement("div"); title.className = "led-title";
+  title.textContent = r.customer + (r.item ? " · " + r.item : "");
+  const sub = document.createElement("div"); sub.className = "led-sub";
+  sub.textContent = new Date(r.created_at).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
+  meta.appendChild(title); meta.appendChild(sub);
+  const amt = document.createElement("div");
+  amt.className = "led-amt " + r.type;
+  amt.textContent = (r.type === "credit" ? "+" : "−") + "₹" + r.amount;
+  row.appendChild(ic); row.appendChild(meta); row.appendChild(amt);
+  return row;
+}
+function emptyLedger() {
+  const d = document.createElement("div"); d.className = "empty";
+  d.innerHTML = '<svg viewBox="0 0 64 64" width="72" height="72" fill="none"><rect x="10" y="12" width="44" height="40" rx="6" stroke="var(--ink-soft)" stroke-width="3"/><path d="M20 26h24M20 36h16" stroke="var(--ink-soft)" stroke-width="3" stroke-linecap="round"/><circle cx="48" cy="46" r="10" fill="var(--accent)"/><path d="M45 46h6M48 43v6" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg>';
+  const p = document.createElement("p"); p.textContent = "Abhi koi entry nahi. Mic dabao aur bolo!";
+  d.appendChild(p); return d;
+}
+function showUndo(id) {
+  state.lastEntryId = id; state.undoTimer && clearTimeout(state.undoTimer);
+  els.undoBar.classList.remove("hidden");
+  state.undoTimer = setTimeout(() => els.undoBar.classList.add("hidden"), 10000);
+}
+async function undoLast() {
+  if (!state.lastEntryId) return;
   try {
-    await Promise.all([refreshStats(), refreshCustomers(), refreshLedger()]);
-  } finally {
-    if (so.querySelector(".spinner")) so.textContent = prev;
-  }
+    await api("/api/entries/" + state.lastEntryId, { method: "DELETE" });
+    toast("Entry undo ho gayi.");
+    els.undoBar.classList.add("hidden");
+    state.lastEntryId = null;
+    await refreshAll();
+  } catch (err) { toast("Undo fail: " + err.message, "error"); }
+}
+async function refreshAll() { await Promise.all([refreshStats(), refreshCustomers(), refreshLedger()]); }
+
+// ---------- 13. EVENTS ----------
+els.micBtn.addEventListener("click", toggleMic);
+els.sendBtn.addEventListener("click", () => { const v = els.typedInput.value; els.typedInput.value = ""; handleUtterance(v); });
+els.typedInput.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); els.sendBtn.click(); } });
+els.chips.addEventListener("click", (e) => {
+  const chip = e.target.closest(".chip"); if (!chip) return;
+  els.typedInput.value = chip.dataset.text; els.sendBtn.click();
+});
+els.typeCredit.addEventListener("click", () => setType("credit"));
+els.typePayment.addEventListener("click", () => setType("payment"));
+els.confirmBtn.addEventListener("click", confirmSave);
+els.cancelBtn.addEventListener("click", () => { closeModal(els.confirmModal); setStatus("Cancel kar diya.", ""); speak("Theek hai, cancel kar diya."); });
+els.undoBtn.addEventListener("click", undoLast);
+els.custClose.addEventListener("click", () => closeModal(els.custModal));
+els.custSearch.addEventListener("input", filterCustomers);
+document.querySelectorAll('[data-close="confirm"]').forEach((b) => b.addEventListener("click", () => closeModal(els.confirmModal)));
+document.querySelectorAll('[data-close="cust"]').forEach((b) => b.addEventListener("click", () => closeModal(els.custModal)));
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") { closeModal(els.confirmModal); closeModal(els.custModal); }
+});
+function filterCustomers() {
+  const q = els.custSearch.value.trim().toLowerCase();
+  [...els.customersList.children].forEach((row) => {
+    const name = row.querySelector(".cust-name");
+    if (name) row.style.display = name.textContent.toLowerCase().includes(q) ? "" : "none";
+  });
 }
 
-// ---------------------------------------------------------------------------
-// 9. WIRE UP EVENTS
-// ---------------------------------------------------------------------------
-els.micBtn.addEventListener("click", toggleMic);
-
-els.sendBtn.addEventListener("click", () => {
-  const v = els.typedInput.value;
-  els.typedInput.value = "";
-  handleUtterance(v);
-});
-
-// Enter key sends the typed text.
-els.typedInput.addEventListener("keydown", (e) => {
-  if (e.key === "Enter") {
-    e.preventDefault();
-    els.sendBtn.click();
-  }
-});
-
-// Example chips fill the input and run immediately.
-els.chips.addEventListener("click", (e) => {
-  const chip = e.target.closest(".chip");
-  if (!chip) return;
-  els.typedInput.value = chip.dataset.text;
-  els.sendBtn.click();
-});
-
-els.confirmBtn.addEventListener("click", confirmSave);
-els.cancelBtn.addEventListener("click", () => {
-  hideConfirmCard();
-  setStatus("Cancel kar diya.", "");
-  speak("Theek hai, cancel kar diya.");
-});
-
-// ---------------------------------------------------------------------------
-// 10. INIT
-// ---------------------------------------------------------------------------
+// ---------- 14. INIT ----------
 function init() {
+  initTheme();
   applyLang();
   setupRecognition();
+  if (!RecognitionCtor) setStatus("Mic is browser me available nahi — typed input use karein.", "error");
+  // page-load stagger
+  document.querySelectorAll(".stat, .panel, .voice-stage").forEach((el) => el.classList.add("reveal"));
   refreshAll();
-  if (!RecognitionCtor) {
-    setStatus("Mic is browser me available nahi — typed input use karein.",
-      "error");
-  }
 }
-
-// Voices load asynchronously in some browsers; no action needed beyond
-// pickVoice() reading the latest list at speak-time.
 init();
