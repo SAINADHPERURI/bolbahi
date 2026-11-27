@@ -48,10 +48,15 @@ def init_db() -> None:
                 type        TEXT NOT NULL CHECK (type IN ('credit', 'payment')),
                 raw_text    TEXT,
                 created_at  TEXT NOT NULL,
+                deleted     INTEGER NOT NULL DEFAULT 0,
                 FOREIGN KEY (customer_id) REFERENCES customers (id)
             );
             """
         )
+        # Migration for older databases that predate the soft-delete column.
+        cols = [r["name"] for r in conn.execute("PRAGMA table_info(transactions)").fetchall()]
+        if "deleted" not in cols:
+            conn.execute("ALTER TABLE transactions ADD COLUMN deleted INTEGER NOT NULL DEFAULT 0")
         conn.commit()
     finally:
         conn.close()
@@ -107,7 +112,7 @@ def add_entry(
 
 
 def get_balance(conn: sqlite3.Connection, customer: str) -> int:
-    """Balance = total credit - total payment for a customer."""
+    """Balance = total credit - total payment for a customer (excludes deleted)."""
     row = conn.execute(
         """
         SELECT
@@ -115,7 +120,7 @@ def get_balance(conn: sqlite3.Connection, customer: str) -> int:
             COALESCE(SUM(CASE WHEN type = 'payment' THEN amount END), 0) AS paid
         FROM transactions
         JOIN customers ON customers.id = transactions.customer_id
-        WHERE customers.name = ? COLLATE NOCASE
+        WHERE customers.name = ? COLLATE NOCASE AND transactions.deleted = 0
         """,
         (customer,),
     ).fetchone()
@@ -123,14 +128,26 @@ def get_balance(conn: sqlite3.Connection, customer: str) -> int:
 
 
 def list_customers() -> list[dict]:
-    """All customers with their current balance."""
+    """All customers with their current balance and last-activity timestamp."""
     conn = get_connection()
     try:
         rows = conn.execute("SELECT name FROM customers ORDER BY name").fetchall()
         result = []
         for row in rows:
             name = row["name"]
-            result.append({"customer": name, "balance": get_balance(conn, name)})
+            last = conn.execute(
+                """
+                SELECT MAX(created_at) AS last_at FROM transactions
+                JOIN customers ON customers.id = transactions.customer_id
+                WHERE customers.name = ? COLLATE NOCASE AND deleted = 0
+                """,
+                (name,),
+            ).fetchone()
+            result.append({
+                "customer": name,
+                "balance": get_balance(conn, name),
+                "last_at": last["last_at"],
+            })
         return result
     finally:
         conn.close()
@@ -149,7 +166,7 @@ def get_customer_history(customer: str) -> dict | None:
             """
             SELECT id, item, quantity, amount, type, raw_text, created_at
             FROM transactions
-            WHERE customer_id = ?
+            WHERE customer_id = ? AND deleted = 0
             ORDER BY id DESC
             """,
             (row["id"],),
@@ -164,7 +181,7 @@ def get_customer_history(customer: str) -> dict | None:
 
 
 def list_ledger() -> list[dict]:
-    """All transactions across all customers, newest first."""
+    """All (non-deleted) transactions across all customers, newest first."""
     conn = get_connection()
     try:
         rows = conn.execute(
@@ -173,10 +190,25 @@ def list_ledger() -> list[dict]:
                    t.type, t.raw_text, t.created_at
             FROM transactions t
             JOIN customers c ON c.id = t.customer_id
+            WHERE t.deleted = 0
             ORDER BY t.id DESC
             """
         ).fetchall()
         return [dict(r) for r in rows]
+    finally:
+        conn.close()
+
+
+def soft_delete_entry(entry_id: int) -> bool:
+    """Mark a transaction deleted (soft delete). Returns True if one changed."""
+    conn = get_connection()
+    try:
+        cur = conn.execute(
+            "UPDATE transactions SET deleted = 1 WHERE id = ? AND deleted = 0",
+            (entry_id,),
+        )
+        conn.commit()
+        return cur.rowcount > 0
     finally:
         conn.close()
 
@@ -198,8 +230,9 @@ def get_summary() -> dict:
                 COALESCE(SUM(CASE WHEN type = 'payment' THEN amount END), 0) AS paid,
                 (SELECT COUNT(*) FROM customers) AS customer_count,
                 (SELECT COUNT(*) FROM transactions
-                 WHERE substr(created_at, 1, 10) = ?) AS entries_today
+                 WHERE substr(created_at, 1, 10) = ? AND deleted = 0) AS entries_today
             FROM transactions
+            WHERE deleted = 0
             """,
             (today,),
         ).fetchone()

@@ -102,7 +102,9 @@ def test_customers_listing(client):
     client.post("/api/entries", json={"customer": "Sita", "amount": 200, "type": "credit"})
     r = client.get("/api/customers")
     assert r.status_code == 200
-    assert {"customer": "Sita", "balance": 200} in r.json()
+    sita = next(c for c in r.json() if c["customer"] == "Sita")
+    assert sita["balance"] == 200
+    assert "last_at" in sita
 
 
 def test_customer_history_404(client):
@@ -118,7 +120,6 @@ def test_ledger_newest_first(client):
 
 
 def test_summary(client):
-    # empty state
     s0 = client.get("/api/summary").json()
     assert s0 == {"total_outstanding": 0, "customer_count": 0, "entries_today": 0}
     # add a credit 150 and a payment 50 for Ramu, plus a credit for Sita
@@ -129,6 +130,25 @@ def test_summary(client):
     assert s["total_outstanding"] == 300  # (150-50) + 200
     assert s["customer_count"] == 2
     assert s["entries_today"] == 3
+
+
+def test_delete_entry_soft(client):
+    # save one credit, then soft-delete it; balance and ledger must update.
+    entry = client.post(
+        "/api/entries",
+        json={"customer": "Ramu", "amount": 150, "type": "credit"},
+    ).json()
+    assert client.get("/api/summary").json()["total_outstanding"] == 150
+
+    d = client.delete(f"/api/entries/{entry['id']}")
+    assert d.status_code == 200
+    assert d.json()["deleted"] is True
+
+    # balance is gone, ledger empty, summary back to zero
+    assert client.get("/api/summary").json()["total_outstanding"] == 0
+    assert client.get("/api/ledger").json() == []
+    # deleting again -> 404
+    assert client.delete(f"/api/entries/{entry['id']}").status_code == 404
 
 
 def test_query_non_balance(client):

@@ -138,6 +138,15 @@ def api_ledger() -> list:
     return db.list_ledger()
 
 
+@app.delete("/api/entries/{entry_id}")
+def api_delete_entry(entry_id: int) -> dict:
+    """Soft-delete a transaction (used by the 10-second 'Undo' link)."""
+    ok = db.soft_delete_entry(entry_id)
+    if not ok:
+        raise HTTPException(status_code=404, detail="entry not found")
+    return {"deleted": True, "id": entry_id}
+
+
 @app.get("/api/summary")
 def api_summary() -> dict:
     """Shop-wide stats for the top strip: outstanding, customers, today's entries."""
