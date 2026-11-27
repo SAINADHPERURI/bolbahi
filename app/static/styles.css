@@ -20,6 +20,9 @@
   --paid: #16A34A;
   --owe-bg: #FEE2E2;
   --paid-bg: #DCFCE7;
+  --brand-soft: rgba(15,118,110,.12);
+  --accent-soft: rgba(245,158,11,.16);
+  --backdrop: rgba(15,23,20,.5);
 
   --radius-input: 12px;
   --radius-card: 20px;
@@ -46,6 +49,9 @@
   --paid: #4ADE80;
   --owe-bg: #3a1d1d;
   --paid-bg: #16331f;
+  --brand-soft: rgba(45,212,191,.16);
+  --accent-soft: rgba(251,191,36,.18);
+  --backdrop: rgba(0,0,0,.6);
   --sh-1: 0 1px 2px rgba(0,0,0,.4);
   --sh-2: 0 8px 24px rgba(0,0,0,.45);
 }
@@ -65,6 +71,8 @@ body {
 }
 h1, h2, h3 { font-weight: 700; letter-spacing: -.01em; margin: 0; }
 .hidden { display: none !important; }
+/* Indic scripts need more vertical room to avoid clipping matras. */
+html[lang="hi"] body, html[lang="te"] body { line-height: 1.7; }
 
 /* ---------- 4. TOP BAR ---------- */
 .topbar {
@@ -251,7 +259,7 @@ h1, h2, h3 { font-weight: 700; letter-spacing: -.01em; margin: 0; }
   place-items: center; margin-bottom: var(--s1); }
 .stat-ic.owe { background: var(--owe-bg); color: var(--owe); }
 .stat-ic.brand { background: rgba(15,118,110,.12); color: var(--brand); }
-.stat-ic.accent { background: rgba(245,158,11,.16); color: var(--accent); }
+.stat-ic.accent { background: var(--accent-soft); color: var(--accent); }
 .stat-value { font-size: 1.6rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .stat-label { font-size: .875rem; color: var(--ink-soft); }
 
@@ -319,7 +327,7 @@ h1, h2, h3 { font-weight: 700; letter-spacing: -.01em; margin: 0; }
 
 /* ---------- 10. MODALS / SHEETS ---------- */
 .modal { position: fixed; inset: 0; z-index: 40; display: flex; }
-.backdrop { position: absolute; inset: 0; background: rgba(15,23,20,.5);
+.backdrop { position: absolute; inset: 0; background: var(--backdrop);
   animation: fade .2s ease; }
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 .sheet {
@@ -333,7 +341,7 @@ h1, h2, h3 { font-weight: 700; letter-spacing: -.01em; margin: 0; }
 .sheet-title { flex: 1; }
 .sheet-title h2 { font-size: 1.2rem; }
 .source-badge { font-size: .78rem; font-weight: 700; color: var(--brand);
-  background: rgba(15,118,110,.12); padding: 2px var(--s2); border-radius: var(--radius-pill); }
+  background: var(--brand-soft); padding: 2px var(--s2); border-radius: var(--radius-pill); }
 .cm-close { margin-left: auto; }
 .cm-balance { font-size: .95rem; color: var(--ink-soft); font-weight: 600; }
 
@@ -408,10 +416,11 @@ h1, h2, h3 { font-weight: 700; letter-spacing: -.01em; margin: 0; }
   animation: shimmer 1.4s ease infinite; height: 56px; margin: var(--s2) 0; }
 @keyframes shimmer { 0% { background-position: 100% 0; } 100% { background-position: 0 0; } }
 
-/* page-load stagger */
-.reveal { animation: rise .4s ease both; }
+/* page-load stagger (150-250ms) */
+.reveal { animation: rise .22s ease both; }
 .reveal:nth-child(2) { animation-delay: .05s; }
 .reveal:nth-child(3) { animation-delay: .1s; }
+.reveal:nth-child(4) { animation-delay: .15s; }
 @keyframes rise { from { transform: translateY(10px); opacity: 0; } to { transform: none; opacity: 1; } }
 
 /* ---------- 12b. WHAT I UNDERSTOOD ---------- */
@@ -459,7 +468,7 @@ h1, h2, h3 { font-weight: 700; letter-spacing: -.01em; margin: 0; }
 .pp-body { flex: 1; min-width: 0; }
 .pp-body h2 { font-size: 1.1rem; display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; }
 .pp-status { font-size: .78rem; font-weight: 700; color: var(--brand);
-  background: rgba(15,118,110,.12); padding: 2px var(--s2); border-radius: var(--radius-pill); }
+  background: var(--brand-soft); padding: 2px var(--s2); border-radius: var(--radius-pill); }
 .pp-stats { display: flex; gap: var(--s6); margin: var(--s3) 0; }
 .pp-stat { display: flex; flex-direction: column; }
 .pp-num { font-size: 1.2rem; font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -479,7 +488,7 @@ h1, h2, h3 { font-weight: 700; letter-spacing: -.01em; margin: 0; }
     flex-direction: row; justify-content: center; gap: var(--s4);
     background: var(--surface); border-top: 1px solid var(--line);
     padding: var(--s3) var(--s4) calc(var(--s3) + env(safe-area-inset-bottom));
-    box-shadow: 0 -8px 24px rgba(15,118,110,.08);
+    box-shadow: var(--sh-2);
   }
   .mic-btn { width: 88px; height: 88px; }
   .mic-btn .mic-ic { width: 32px; height: 32px; }
