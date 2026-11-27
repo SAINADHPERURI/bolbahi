@@ -84,11 +84,11 @@ html[lang="hi"] body, html[lang="te"] body { line-height: 1.7; }
 .brand { display: flex; align-items: center; gap: var(--s2); }
 .logo-mark {
   display: grid; place-items: center;
-  width: 44px; height: 44px; border-radius: 14px;
+  width: 46px; height: 46px; border-radius: 15px;
   background: linear-gradient(135deg, var(--brand), var(--accent));
-  box-shadow: var(--sh-2);
+  box-shadow: var(--sh-2), inset 0 1px 0 rgba(255,255,255,.35);
 }
-.brand-name { font-size: 1.35rem; font-weight: 700; color: var(--ink); }
+.brand-name { font-size: 1.35rem; font-weight: 700; letter-spacing: -.02em; color: var(--ink); }
 .topbar-actions { display: flex; align-items: center; gap: var(--s2); }
 
 .lang-pill {
@@ -546,31 +546,71 @@ html[lang="hi"] body, html[lang="te"] body { line-height: 1.7; }
   .summary { gap: var(--s2); }
 }
 @media (max-width: 767px) {
-  /* mic lives in a fixed bottom dock (safe-area aware) */
-  .app { padding-bottom: 120px; }
+  /* mic lives in a fixed bottom dock (safe-area aware); leave room so it
+     never covers the transcript / chips / typed box. */
+  .app { padding-bottom: calc(104px + env(safe-area-inset-bottom)); }
   .voice-stage { position: static; }
+
+  /* top bar: keep brand + 3 controls on one tidy row */
+  .topbar { gap: var(--s2); padding: var(--s2) var(--s3); }
+  .brand { gap: var(--s2); min-width: 0; }
+  .brand-name { font-size: 1.15rem; }
+  .logo-mark { width: 40px; height: 40px; border-radius: 13px; }
+  .topbar-actions { gap: 6px; }
+  .lang-pill { padding: 6px var(--s2); }
+  .lang-pill select { font-size: .85rem; }
+  .icon-btn { width: 38px; height: 38px; }
+
   .mic-dock {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
     flex-direction: row; justify-content: center; gap: var(--s4);
     background: var(--surface); border-top: 1px solid var(--line);
-    padding: var(--s3) var(--s4) calc(var(--s3) + env(safe-area-inset-bottom));
+    padding: var(--s2) var(--s4) calc(var(--s2) + env(safe-area-inset-bottom));
     box-shadow: var(--sh-2);
   }
-  .mic-btn { width: 88px; height: 88px; }
-  .mic-btn .mic-ic { width: 32px; height: 32px; }
+  .mic-btn { width: 76px; height: 76px; }
+  .mic-btn .mic-ic { width: 30px; height: 30px; }
   .mic-label { display: none; }
   .transcript, .chips, .typed { order: 2; }
-  .summary { grid-template-columns: 1fr 1fr 1fr; }
-  .stat { padding: var(--s3); }
-  .stat-value { font-size: 1.3rem; }
+
+  /* summary: 3 equal, shrink-proof columns */
+  .summary { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s2); }
+  .stat { padding: var(--s3) var(--s2); min-width: 0; }
+  .stat-ic { width: 32px; height: 32px; }
+  .stat-value { font-size: 1.15rem; }
+  .stat-label { font-size: .75rem; }
+
   .passport { flex-direction: column; text-align: center; gap: var(--s4); }
   .pp-body h2 { justify-content: center; }
-  .pp-stats { justify-content: center; }
+  .pp-stats { justify-content: center; gap: var(--s4); flex-wrap: wrap; }
+
+  /* panel headers wrap instead of cramping; chart legend drops below */
+  .panel-head { flex-wrap: wrap; gap: var(--s2); }
+  .chart-legend { width: 100%; }
+
+  /* chips scroll horizontally instead of wrapping into a tall block */
+  .chips {
+    flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start;
+    padding-bottom: 2px; -webkit-overflow-scrolling: touch; scrollbar-width: none;
+  }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip { flex: 0 0 auto; }
+
   /* confirm + customer sheets become bottom sheets */
   .modal { align-items: flex-end; }
   .sheet { max-width: none; border-radius: var(--radius-card) var(--radius-card) 0 0;
     animation: slideup .25s ease; }
   @keyframes slideup { from { transform: translateY(100%); } to { transform: none; } }
+}
+
+/* very small phones: drop the wordmark, stack the tightest bits */
+@media (max-width: 400px) {
+  .brand-name { display: none; }
+  .summary { grid-template-columns: 1fr 1fr; }
+  .stat:last-child { grid-column: 1 / -1; }
+  .two-col { grid-template-columns: 1fr; }
+  .amount-input { font-size: 1.8rem; }
+  .sheet { padding: var(--s4); }
 }
 
 /* ---------- 14. ACCESSIBILITY ---------- */
