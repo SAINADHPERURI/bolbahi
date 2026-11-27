@@ -75,7 +75,7 @@ UNIT_WORDS = {
     "nooru": 100, "nuru": 100,
 }
 
-HALF_WORDS = {"dedh": 1.5, "dhede": 1.5, "aadha": 0.5, "half": 0.5}
+HALF_WORDS = {"dedh": 1.5, "dhede": 1.5, "dhaai": 2.5, "aadha": 0.5, "half": 0.5}
 
 SCALE_WORDS = {
     "sau": 100, "so": 100, "hundred": 100, "hundreds": 100,
@@ -128,6 +128,76 @@ NAME_MARKERS = {"ko", "ne", "ka", "ki", "ke", "to", "from", "for"}
 
 CURRENCY_RE = r"(?:rs\.?|₹|rupaye|rupees|rupee|rupayalu|rupalu|rupai|rupa)"
 NUMBER_RE = re.compile(r"\d[\d,]*")
+
+# ---------------------------------------------------------------------------
+# 4b. NATIVE SCRIPT SUPPORT (Devanagari + Telugu)
+# ---------------------------------------------------------------------------
+# Speech recognition returns Devanagari (hi-IN) or Telugu (te-IN) script. Rather
+# than duplicate the whole pipeline, we NORMALIZE native tokens into the Latin
+# keywords the lexicons already understand, and transliterate common names to a
+# canonical Latin form so "रामू" / "రాము" / "Ramu" resolve to one customer.
+import unicodedata
+
+# Devanagari ०-९ and Telugu ౦-౯ digits -> ASCII.
+NATIVE_DIGITS = str.maketrans(
+    "०१२३४५६७८९౦౧౨౩౪౫౬౭౮౯",
+    "01234567890123456789",
+)
+
+# Native token -> Latin canonical token.
+NORMALIZE_MAP = {
+    # --- Hindi (Devanagari) verbs / currency / markers / fillers ---
+    "उधार": "udhaar", "उधारी": "udhaar", "बाकी": "baaki", "बाकि": "baaki",
+    "कितना": "kitna", "कितनी": "kitni", "कितने": "kitne",
+    "दिए": "diye", "दिया": "diya", "लिया": "liya", "दे": "de",
+    "वापस": "wapas", "किए": "diye", "जमा": "jama",
+    "लौटाए": "returned", "लौटाया": "returned",
+    "रुपये": "rupees", "रुपया": "rupees", "रुपए": "rupees",
+    "को": "ko", "ने": "ne", "का": "ka", "की": "ki", "के": "ke",
+    "आज": "aaj", "कल": "kal", "कृपया": "please",
+    # --- Hindi number words ---
+    "शून्य": "zero", "एक": "ek", "दो": "do", "तीन": "teen", "चार": "char",
+    "पाँच": "paanch", "पांच": "paanch", "छह": "chhe", "सात": "saat",
+    "आठ": "aath", "नौ": "nau", "दस": "das", "बीस": "bees", "तीस": "tees",
+    "चालीस": "chaalis", "पचास": "pachas", "साठ": "saath", "सत्तर": "sattar",
+    "अस्सी": "assan", "नब्बे": "nabbe",
+    "सौ": "sau", "डेढ़": "dedh", "ढाई": "dhaai", "हज़ार": "hazaar", "हजार": "hazaar",
+    # --- Hindi names -> canonical Latin ---
+    "रामू": "ramu", "रामु": "ramu", "सीता": "sita", "रवि": "ravi",
+    "कुमार": "kumar", "मोहन": "mohan", "सुरेश": "suresh", "महेश": "mahesh",
+    # --- Telugu verbs / currency / markers ---
+    "అప్పు": "udhaar", "అప్పులు": "udhaar", "బాకీ": "baaki",
+    "ఎంత": "entha",
+    "ఇచ్చారు": "diye", "ఇచ్చాడు": "diye",
+    "తీసుకున్నాడు": "taken", "తీసుకున్నది": "taken",
+    "ఇవ్వండి": "ivvandi", "ఐవ్వండి": "ivvandi",
+    "రూపాయలు": "rupees", "రూపాయి": "rupees",
+    "కోసం": "for", "కి": "ki", "కూ": "ki",
+    "ఈరోజు": "today", "నిన్న": "kal",
+    # --- Telugu number words ---
+    "సున్నా": "zero", "ఒకటి": "okati", "రెండు": "rendu", "మూడు": "moodu",
+    "నాలుగు": "naalugu", "ఐదు": "aayidu", "ఆరు": "aaru", "ఏడు": "edu",
+    "ఎనిమిది": "enimidi", "తొమ్మిది": "tommidi", "పది": "padi",
+    "ఇరవై": "iravai", "ముప్పై": "muppai", "నలభై": "nalvai", "యాభై": "ayavvai",
+    "అరవది": "aravadhu", "డెబ్బై": "devvai", "ఎనభై": "enbadhu",
+    "తొంభై": "tombadhu", "వంద": "sau", "వందలు": "sau", "వెయ్యి": "hazaar",
+    "నూట": "nooru", "నూరు": "nooru",
+    "రాము": "ramu", "సీత": "sita", "రవి": "ravi", "కుమార్": "kumar",
+    "మోహన్": "mohan",
+}
+
+
+def _normalize(text: str) -> str:
+    """NFC-normalize, convert native digits, and map native words to Latin."""
+    text = unicodedata.normalize("NFC", text)
+    text = text.translate(NATIVE_DIGITS)
+    out = []
+    for raw in text.split():
+        tok = raw.strip(",.!?;:\"'()/-।₹")
+        if not tok:
+            continue
+        out.append(NORMALIZE_MAP.get(tok, tok))
+    return " ".join(out)
 
 
 # ---------------------------------------------------------------------------
@@ -344,7 +414,7 @@ def _extract_quantity(text: str) -> str | None:
 def parse(text: str) -> dict:
     """Parse one utterance into a structured dict. Never raises."""
     raw = text if isinstance(text, str) else str(text)
-    lowered = raw.lower().strip()
+    lowered = _normalize(raw).lower().strip()
 
     result = {
         "intent": "unknown",
