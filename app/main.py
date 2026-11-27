@@ -11,16 +11,16 @@ otherwise it returns {"error": "key not set"} with HTTP 200 (never crashes).
 
 from __future__ import annotations
 
-import os
+import re
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from app import db, parser
+from app import db, llm, parser
 from app.models import EntryRequest, ParseRequest, QueryRequest
 
 
@@ -67,14 +67,39 @@ def health() -> dict:
     return {"status": "ok"}
 
 
+@app.get("/api/ai-status")
+def api_ai_status() -> dict:
+    """Whether the optional AI assist is configured (no secrets exposed)."""
+    return {"configured": llm.is_configured()}
+
+
 # ---------------------------------------------------------------------------
 # Parse / entries / query
 # ---------------------------------------------------------------------------
 
 @app.post("/api/parse")
-def api_parse(req: ParseRequest) -> dict:
-    """Parse text into a structured dict WITHOUT saving anything."""
-    return parser.parse(req.text)
+def api_parse(req: ParseRequest, request: Request) -> dict:
+    """
+    Parse text into a structured dict WITHOUT saving anything.
+
+    Hybrid: run the rule parser first. Only if the result is weak (unknown,
+    low confidence, or the sentence looks multi-entry) AND the AI is
+    configured, try the LLM fallback. The AI result is used only if valid;
+    otherwise the rule result is returned. Either way the caller sees
+    ``source`` ("ai" or "rules") so the confirm card can badge it.
+    """
+    rule = parser.parse(req.text)
+    if not _should_try_ai(req.text, rule) or not llm.is_configured():
+        rule.setdefault("source", "rules")
+        return rule
+
+    ip = request.client.host if request.client else "unknown"
+    ai = llm.llm_parse(req.text, ip=ip)
+    if "error" not in ai:
+        return ai
+    # AI failed or not configured -> fall back to the rule result.
+    rule.setdefault("source", "rules")
+    return rule
 
 
 @app.post("/api/entries")
@@ -174,58 +199,56 @@ def api_demo_reset() -> dict:
 
 
 # ---------------------------------------------------------------------------
-# Optional LLM parser (only works if ANTHROPIC_API_KEY is set)
+# Optional LLM parser (direct testing endpoint)
 # ---------------------------------------------------------------------------
 
 @app.post("/api/parse-llm")
-def api_parse_llm(req: ParseRequest) -> dict:
+def api_parse_llm(req: ParseRequest, request: Request) -> dict:
     """
-    Optional LLM-assisted parse. If no API key is configured, return a clear
-    message with HTTP 200 instead of crashing. The rule-based parser remains
-    the default for the app.
+    Optional LLM-assisted parse, for direct testing of the AI path.
+
+    If Token Harbor is not configured (no key or no model), returns
+    ``{"error": "key not set"}`` with HTTP 200 instead of crashing. The
+    rule-based parser remains the default for the app; this endpoint always
+    attempts the AI (subject to rate/cost limits and the circuit breaker).
     """
-    api_key = os.environ.get("ANTHROPIC_API_KEY")
-    if not api_key or api_key == "your_key_here":
-        return {"error": "key not set"}
-
-    # Minimal Anthropic call using httpx. Kept small and dependency-light.
-    try:
-        import httpx
-
-        resp = httpx.post(
-            "https://api.anthropic.com/v1/messages",
-            headers={
-                "x-api-key": api_key,
-                "anthropic-version": "2023-06-01",
-                "content-type": "application/json",
-            },
-            json={
-                "model": "claude-3-5-sonnet-latest",
-                "max_tokens": 300,
-                "messages": [
-                    {
-                        "role": "user",
-                        "content": (
-                            "Parse this kirana-shop udhaar utterance into JSON with "
-                            "keys intent,customer,item,amount,quantity,confidence,raw. "
-                            "intent is one of add_credit,add_payment,balance_query,"
-                            "unknown. Utterance: " + req.text
-                        ),
-                    }
-                ],
-            },
-            timeout=20,
-        )
-        resp.raise_for_status()
-        text = resp.json()["content"][0]["text"]
-        return {"llm_raw": text, "source": "anthropic"}
-    except Exception as exc:  # noqa: BLE001 - never 500 on optional path
-        return {"error": "llm call failed", "detail": str(exc)}
+    ip = request.client.host if request.client else "unknown"
+    return llm.llm_parse(req.text, ip=ip)
 
 
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
+# Two amounts anywhere (e.g. "Ramu 150 aur Sita 200") hint at multiple entries.
+_AMOUNT_RE = re.compile(r"\d+")
+
+
+def _looks_multi_entry(text: str) -> bool:
+    """Heuristic: two amounts, or 'aur'/'and'/',' between name-ish tokens."""
+    if len(_AMOUNT_RE.findall(text)) >= 2:
+        return True
+    low = text.lower()
+    if " aur " in low or " and " in low:
+        return True
+    # a comma separating two capitalized / name-like words
+    if "," in text:
+        parts = [p.strip() for p in text.split(",") if p.strip()]
+        if len(parts) >= 2:
+            return True
+    return False
+
+
+def _should_try_ai(text: str, rule: dict) -> bool:
+    """Decide whether the LLM fallback is worth attempting for this utterance."""
+    if rule.get("intent") == "unknown":
+        return True
+    if float(rule.get("confidence", 0.0)) < 0.6:
+        return True
+    if _looks_multi_entry(text):
+        return True
+    return False
+
 
 def _spoken_reply(customer: str, balance: int) -> str:
     """Short Hinglish sentence the frontend will read aloud."""

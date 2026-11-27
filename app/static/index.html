@@ -374,6 +374,10 @@
             <span class="set-label" data-i18n="voice_mute">Mute</span>
             <button id="muteToggle" class="switch" role="switch" aria-checked="false" aria-label="Mute" data-i18n-aria="voice_mute"><span class="switch-knob"></span></button>
           </div>
+          <div class="set-row">
+            <span class="set-label" data-i18n="ai_assist">AI assist</span>
+            <span class="set-note" id="aiAssistNote" data-i18n="ai_off">AI assist: off</span>
+          </div>
           <div class="set-divider"></div>
           <div class="set-row">
             <span class="set-label" data-i18n="data_title">Data</span>
@@ -419,6 +423,12 @@
       <div class="two-col">
         <label class="field"><span data-i18n="field_item">Item</span><input id="cfItem" type="text" placeholder="optional" data-i18n-ph="optional" /></label>
         <label class="field"><span data-i18n="field_quantity">Quantity</span><input id="cfQuantity" type="text" placeholder="optional" data-i18n-ph="optional" /></label>
+      </div>
+
+      <!-- Multi-entry list (AI only): each row editable + checkbox -->
+      <div id="multiEntries" class="multi-entries hidden" aria-label="Multiple entries">
+        <p class="multi-hint" data-i18n="multi_hint">Several entries found — uncheck any to skip.</p>
+        <div id="multiList" class="multi-list"></div>
       </div>
 
       <div class="conf">

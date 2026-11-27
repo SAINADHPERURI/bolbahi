@@ -28,15 +28,38 @@ default path. The optional LLM feature stays off unless you set a key.
 > The SQLite database is stored in a named Docker volume (`bolbahi_data`), so
 > your data survives restarts.
 
-### Optional: enable the LLM parser
+### Optional: enable the AI assist (Token Harbor)
+
+Bolbahi works fully **without any key** — the rule-based parser is the default.
+To enable the optional AI fallback (an OpenAI-compatible gateway, "Token
+Harbor"):
 
 ```bash
-copy .env.example .env      # then edit ANTHROPIC_API_KEY
+copy .env.example .env      # then set TOKENHARBOR_API_KEY and TOKENHARBOR_MODEL
 docker compose up --build
 ```
 
-If the key is not set, `POST /api/parse-llm` returns `{"error":"key not set"}`
-with HTTP 200 â€” it never crashes.
+Environment variables (all optional):
+
+| Variable              | Default                          | Purpose                         |
+|-----------------------|----------------------------------|---------------------------------|
+| `TOKENHARBOR_API_KEY` | _(empty)_                        | Bearer key. Never logged/returned. |
+| `TOKENHARBOR_BASE_URL`| `https://tokenharbor.ai/v1`      | Gateway base URL.               |
+| `TOKENHARBOR_MODEL`   | _(empty — AI off if unset)_      | Model id. No hardcoded default. |
+| `LLM_DAILY_CAP`       | `200`                            | Global daily AI-call cap.       |
+
+**How routing works:** the rule parser runs first. The AI is consulted only
+when the rule result is weak (unknown intent, confidence < 0.6, or the sentence
+looks multi-entry) **and** a key + model are configured. AI results always go
+through the confirm card — never auto-saved. Without a key/model,
+`POST /api/parse` returns the rule result (`source: "rules"`) and
+`POST /api/parse-llm` returns `{"error":"key not set"}` with HTTP 200.
+
+**Privacy:** only the single spoken sentence is sent to the gateway — never
+ledger data, customer lists, or other users' data. The key is never hardcoded,
+logged, or returned to the frontend. Cost/abuse controls: 20 AI calls per IP
+per hour, a global daily cap, a 300-character text limit, and a circuit breaker
+that pauses AI for 60s after 3 consecutive failures.
 
 ---
 

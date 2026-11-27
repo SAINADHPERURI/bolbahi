@@ -9,8 +9,14 @@ services:
       # Named volume keeps the SQLite database across restarts.
       - bolbahi_data:/data
     environment:
-      # Optional: set ANTHROPIC_API_KEY here (or via .env) to enable /api/parse-llm.
-      # The app runs fine without it; the rule-based parser is the default.
+      # Optional: set these (here or via .env) to enable the Token Harbor
+      # LLM fallback at POST /api/parse. The app runs fine without them;
+      # the rule-based parser is the default.
+      TOKENHARBOR_API_KEY: ${TOKENHARBOR_API_KEY:-}
+      TOKENHARBOR_BASE_URL: ${TOKENHARBOR_BASE_URL:-https://tokenharbor.ai/v1}
+      TOKENHARBOR_MODEL: ${TOKENHARBOR_MODEL:-}
+      LLM_DAILY_CAP: ${LLM_DAILY_CAP:-200}
+      # Legacy: optional Anthropic key for the old direct /api/parse-llm path.
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
     restart: unless-stopped
 

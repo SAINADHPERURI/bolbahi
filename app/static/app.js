@@ -40,6 +40,8 @@ const els = {
   cfAmount: $("cfAmount"), cfItem: $("cfItem"), cfQuantity: $("cfQuantity"),
   confBar: $("confBar"), confHint: $("confHint"), cfHint: $("cfHint"),
   confirmBtn: $("confirmBtn"), cancelBtn: $("cancelBtn"),
+  multiEntries: $("multiEntries"), multiList: $("multiList"),
+  aiAssistNote: $("aiAssistNote"),
   custModal: $("custModal"), cmAvatar: $("cmAvatar"), custModalTitle: $("custModalTitle"),
   cmBalance: $("cmBalance"), custClose: $("custClose"), custTimeline: $("custTimeline"),
   reminderBtn: $("reminderBtn"), toast: $("toast"),
@@ -338,6 +340,7 @@ function showConfirm(p) {
   const conf = Math.round((p.confidence || 0) * 100);
   els.confBar.style.width = conf + "%";
   els.confHint.textContent = conf < 70 ? tr("conf_check") : "";
+  renderMultiEntries(p);
   validateConfirm();
   openModal(els.confirmModal);
   const spokenType = state.pendingType === "payment" ? tr("type_payment") : tr("amt_udhaar");
@@ -347,6 +350,66 @@ function showConfirm(p) {
     type: spokenType,
   }));
   els.cfCustomer.focus();
+}
+
+// Multi-entry (AI) rows: each editable + a checkbox. Shown only when the AI
+// returned more than one entry. The single-entry fields above stay in sync with
+// the first row for a quick glance.
+function renderMultiEntries(p) {
+  const entries = Array.isArray(p.entries) ? p.entries : [];
+  const multi = entries.length > 1;
+  els.multiEntries.classList.toggle("hidden", !multi);
+  els.multiList.textContent = "";
+  if (!multi) return;
+  entries.forEach((e, i) => {
+    const row = document.createElement("div");
+    row.className = "multi-row";
+    row.dataset.idx = i;
+
+    const cb = document.createElement("input");
+    cb.type = "checkbox"; cb.checked = true; cb.className = "multi-check";
+    cb.setAttribute("aria-label", tr("multi_include"));
+
+    const name = document.createElement("input");
+    name.type = "text"; name.className = "multi-name";
+    name.value = e.customer || "";
+    name.setAttribute("aria-label", tr("field_customer"));
+
+    const amt = document.createElement("input");
+    amt.type = "number"; amt.min = "0"; amt.className = "multi-amt";
+    amt.value = e.amount != null ? e.amount : "";
+    amt.setAttribute("aria-label", tr("aria_amount"));
+
+    const typeSel = document.createElement("select");
+    typeSel.className = "multi-type";
+    typeSel.setAttribute("aria-label", tr("aria_entry_type"));
+    const optC = document.createElement("option");
+    optC.value = "credit"; optC.textContent = tr("type_credit");
+    const optP = document.createElement("option");
+    optP.value = "payment"; optP.textContent = tr("type_payment");
+    typeSel.appendChild(optC); typeSel.appendChild(optP);
+    typeSel.value = e.intent === "add_payment" ? "payment" : "credit";
+
+    row.appendChild(cb); row.appendChild(name);
+    row.appendChild(typeSel); row.appendChild(amt);
+    els.multiList.appendChild(row);
+  });
+}
+
+// Collect the checked multi-entry rows as save payloads.
+function collectMultiEntries() {
+  const out = [];
+  els.multiList.querySelectorAll(".multi-row").forEach((row) => {
+    const cb = row.querySelector(".multi-check");
+    if (!cb || !cb.checked) return;
+    const name = row.querySelector(".multi-name").value.trim();
+    const amt = parseInt(row.querySelector(".multi-amt").value, 10);
+    const type = row.querySelector(".multi-type").value;
+    if (isInvalidName(name)) return;
+    if (isNaN(amt) || amt < 0) return;
+    out.push({ customer: name, amount: amt, type: type });
+  });
+  return out;
 }
 function openModal(m) { m.classList.remove("hidden"); }
 function closeConfirm() {
@@ -358,14 +421,41 @@ function closeModal(m) { m.classList.add("hidden"); }
 
 async function confirmSave() {
   if (state.saving || !state.pending) return;
-  const customer = els.cfCustomer.value.trim();
-  const amount = parseInt(els.cfAmount.value, 10);
-  if (isInvalidName(customer)) { setStatus(tr("err_name"), "error"); validateConfirm(); return; }
-  if (isNaN(amount) || amount < 0) { setStatus(tr("err_amount"), "error"); return; }
   state.saving = true; els.confirmBtn.disabled = true;
   els.cfHint.classList.remove("show");
   setStatus(tr("status_saving"));
   try {
+    // Multi-entry (AI): save every checked row.
+    const multi = collectMultiEntries();
+    if (multi.length > 1 || (multi.length === 1 && !els.multiEntries.classList.contains("hidden"))) {
+      let lastId = null;
+      let count = 0;
+      for (const m of multi) {
+        const entry = await api("/api/entries", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ...m, raw_text: state.pending.raw }),
+        });
+        lastId = entry.id; count++;
+      }
+      if (count === 0) {
+        setStatus(tr("multi_none"), "error");
+        state.saving = false; validateConfirm(); return;
+      }
+      setStatus(tr("status_saved"), "ok");
+      toast(tr("multi_saved", { n: count }));
+      closeConfirm();
+      state.pending = null; state.saving = false;
+      if (lastId) showUndo(lastId);
+      await refreshAll();
+      if (lastId) highlightRow(lastId);
+      return;
+    }
+
+    // Single entry: use the editable fields.
+    const customer = els.cfCustomer.value.trim();
+    const amount = parseInt(els.cfAmount.value, 10);
+    if (isInvalidName(customer)) { setStatus(tr("err_name"), "error"); validateConfirm(); state.saving = false; els.confirmBtn.disabled = false; return; }
+    if (isNaN(amount) || amount < 0) { setStatus(tr("err_amount"), "error"); state.saving = false; els.confirmBtn.disabled = false; return; }
     const entry = await api("/api/entries", {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -990,6 +1080,16 @@ if (els.muteToggle) els.muteToggle.addEventListener("click", () => {
 if (els.settingsLoadDemo) els.settingsLoadDemo.addEventListener("click", loadDemo);
 if (els.settingsReset) els.settingsReset.addEventListener("click", resetData);
 
+// Reflect whether the optional AI assist is configured (no secrets exposed).
+async function refreshAiStatus() {
+  if (!els.aiAssistNote) return;
+  try {
+    const r = await api("/api/ai-status");
+    els.aiAssistNote.textContent = r.configured ? tr("ai_on") : tr("ai_off");
+    els.aiAssistNote.classList.toggle("on", !!r.configured);
+  } catch (_) { /* leave the default "off" note */ }
+}
+
 // ---------- 13. EVENTS ----------
 els.micBtn.addEventListener("click", toggleMic);
 els.clearTranscript.addEventListener("click", clearTranscript);
@@ -1038,6 +1138,7 @@ function init() {
   setupRecognition();
   applyRoute(currentRoute(), false);
   if (!RecognitionCtor) setStatus(tr("mic_unsupported"), "error");
+  refreshAiStatus();
   // page-load stagger
   document.querySelectorAll(".hero, .onboarding, .stat, .panel, .insight").forEach((el) => el.classList.add("reveal"));
 }

@@ -165,7 +165,14 @@ window.I18N = (function () {
       "passport_ready": "You're lender-ready!",
       "trend_up": "↑ ₹{amount} this week",
       "trend_down": "↓ ₹{amount} collected",
-      "trend_flat": "No change this week"
+      "trend_flat": "No change this week",
+      "ai_assist": "AI assist",
+      "ai_on": "AI assist: on",
+      "ai_off": "AI assist: off",
+      "multi_hint": "Several entries found — uncheck any to skip.",
+      "multi_include": "Include this entry",
+      "multi_none": "No entries selected.",
+      "multi_saved": "Saved {n} entries"
     },
     "hi": {
       "brand": "Bolbahi",
@@ -324,7 +331,14 @@ window.I18N = (function () {
       "passport_ready": "आप लेंडर-तैयार हैं!",
       "trend_up": "↑ इस हफ़्ते ₹{amount}",
       "trend_down": "↓ ₹{amount} वसूल",
-      "trend_flat": "इस हफ़्ते कोई बदलाव नहीं"
+      "trend_flat": "इस हफ़्ते कोई बदलाव नहीं",
+      "ai_assist": "एआई सहायता",
+      "ai_on": "एआई सहायता: चालू",
+      "ai_off": "एआई सहायता: बंद",
+      "multi_hint": "कई एंट्री मिलीं — छोड़ने के लिए अनचेक करें।",
+      "multi_include": "यह एंट्री शामिल करें",
+      "multi_none": "कोई एंट्री चुनी नहीं गई।",
+      "multi_saved": "{n} एंट्री सेव हुईं"
     },
     "te": {
       "brand": "Bolbahi",
@@ -483,7 +497,14 @@ window.I18N = (function () {
       "passport_ready": "మీరు లెండర్-సిద్ధం!",
       "trend_up": "↑ ఈ వారం ₹{amount}",
       "trend_down": "↓ ₹{amount} వసూలు",
-      "trend_flat": "ఈ వారం మార్పు లేదు"
+      "trend_flat": "ఈ వారం మార్పు లేదు",
+      "ai_assist": "ఏఐ సహాయం",
+      "ai_on": "ఏఐ సహాయం: ఆన్",
+      "ai_off": "ఏఐ సహాయం: ఆఫ్",
+      "multi_hint": "కਈ ఎంట్రీలు కనిపెట్టారు — దాటవేయడానికి అన్చెక్ చేయండి.",
+      "multi_include": "ఈ ఎంట్రీని చేర్చండి",
+      "multi_none": "ఏ ఎంట్రీ ఎంచుకోలేదు.",
+      "multi_saved": "{n} ఎంట్రీలు సేవ్ అయ్యాయి"
     }
   };
 
