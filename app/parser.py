@@ -41,6 +41,10 @@ FILLER_WORDS = {
 NAME_STOPWORDS = {
     "i", "me", "my", "we", "us", "you", "he", "she", "it", "they", "them",
     "him", "her", "liye", "shop", "store", "dukaan", "kirana", "counter",
+    # question / query words (e.g. "How much does Ramu owe?")
+    "how", "what", "when", "where", "why", "who", "whom", "whose",
+    "much", "many", "does", "do", "did", "is", "are", "am", "was", "were",
+    "owe", "owes", "owing", "due", "balance", "pending", "remaining",
 }
 
 # Common first names used in the demo/corpus. Lets us recognize a lowercase

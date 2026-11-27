@@ -61,3 +61,36 @@ def test_interpolation_placeholders_match():
         for lang in ("hi", "te"):
             assert set(ph.findall(d[lang][k])) == vars_en, (
                 f"{lang}.{k} placeholder mismatch vs en")
+
+
+# Words that must never appear in the English dictionary. If the UI shows one
+# of these in English mode, the en block has regressed into Hinglish.
+HINGLISH_BLOCKLIST = [
+    "baaki", "baki", "udhaar", "udhar", "udhaaar", "aaj", "kal", "karein",
+    "karo", "dikhegi", "khaali", "khali", "bolo", "dabao", "diye", "diya",
+    "haan", "nahi", "nahin", "kitna", "kitni", "kitne", "rupaye", "rupayalu",
+    "rupalu", "samajh", "bhasha", "awaaz", "dhundo", "naam", "sahi", "theek",
+    "ruko", "rehne", "mila", "hoon", "gaya", "gayi", "hua", "chahiye",
+    "daaliye", "sunai", "dobara", "mujhe", "aap", "tum", "hain", "kya",
+    "raha", "rahi", "liye", "khata", "kirana", "dukaan", "bhai", "anna",
+    "uncle", "aunty", "ji", "plz",
+]
+
+
+def test_english_has_no_hinglish():
+    d = _load_dict()
+    offenders = {}
+    for k, v in d["en"].items():
+        low = v.lower()
+        for w in HINGLISH_BLOCKLIST:
+            if re.search(r"\b" + re.escape(w) + r"\b", low):
+                offenders.setdefault(k, []).append(w)
+    assert not offenders, f"Hinglish words in en dictionary: {offenders}"
+
+
+def test_all_keys_present_in_every_language():
+    d = _load_dict()
+    en = set(d["en"].keys())
+    for lang in ("en", "hi", "te"):
+        assert set(d[lang].keys()) == en, (
+            f"{lang} key set differs from en")

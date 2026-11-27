@@ -284,7 +284,11 @@ async function confirmSave() {
     setStatus(tr("status_saved"), "ok");
     const typeLabel = entry.type === "payment" ? tr("type_payment") : tr("amt_udhaar");
     toast(tr("toast_saved", { customer: entry.customer, amount: fmt(entry.amount), type: typeLabel }));
-    speak(entry.spoken_reply || tr("status_saved"));
+    if (LANGKEY() === "en") {
+      speak(`Saved. ${entry.customer}, ${fmt(entry.amount)} rupees ${typeLabel}.`);
+    } else {
+      speak(entry.spoken_reply || tr("status_saved"));
+    }
     closeModal(els.confirmModal);
     state.pending = null;
     showUndo(entry.id);
@@ -310,7 +314,13 @@ async function runQuery(text) {
     renderUnderstood({ intent: "balance_query", customer: q.customer }, q.spoken_reply);
     toast(q.spoken_reply);
     setStatus(q.spoken_reply, "ok");
-    speak(q.spoken_reply);
+    if (LANGKEY() === "en" && q.customer) {
+      speak(q.balance > 0
+        ? `${q.customer} owes ${fmt(q.balance)} rupees.`
+        : `${q.customer} is all clear.`);
+    } else {
+      speak(q.spoken_reply);
+    }
   } catch (err) { setStatus(tr("toast_undo_fail", { err: err.message }), "error"); }
 }
 
