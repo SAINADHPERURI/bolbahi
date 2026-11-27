@@ -61,6 +61,32 @@ const els = {
   statOutstanding: $("statOutstanding"),
   statCustomers: $("statCustomers"),
   statToday: $("statToday"),
+  toast: $("toast"),
+  heroHint: $("heroHint"),
+};
+
+// Language-aware example chips + hero hint.
+const CHIPS = {
+  "hi-IN": [
+    "Ramu ko 150 udhaar",
+    "Sita ne 200 diye",
+    "Ramu ka kitna baaki hai?",
+  ],
+  "te-IN": [
+    "Ravi ki 100 rupayalu udhaar ivvandi",
+    "Sita ne 200 rupaye diye",
+    "Ramu ki balance entha?",
+  ],
+  "en-IN": [
+    "Ramu took 150 credit",
+    "Sita paid 200",
+    "Ramu ka kitna baaki hai?",
+  ],
+};
+const HINTS = {
+  "hi-IN": "Dabakar boliye: Ramu ko 2 kilo chawal, 150 udhaar",
+  "te-IN": "Nokandi cheppandi: Ramu ko 2 kilo chawal, 150 udhaar",
+  "en-IN": "Tap and say: Ramu ko 2 kilo chawal, 150 udhaar",
 };
 
 // ---------------------------------------------------------------------------
@@ -80,6 +106,36 @@ async function api(path, options) {
 function setStatus(msg, kind) {
   els.statusMsg.textContent = msg || "";
   els.statusMsg.className = "status-msg" + (kind ? " " + kind : "");
+}
+
+// Transient toast (success/error). Auto-hides after ~2.5s.
+let toastTimer = null;
+function toast(msg, kind) {
+  if (!els.toast) return;
+  els.toast.textContent = msg;
+  els.toast.className = "toast" + (kind === "error" ? " error" : "");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => els.toast.classList.add("hidden"), 2500);
+}
+
+// Render the example chips + hero hint for the current language.
+function renderChips() {
+  els.chips.textContent = "";
+  for (const text of CHIPS[state.lang] || CHIPS["hi-IN"]) {
+    const b = document.createElement("button");
+    b.className = "chip";
+    b.dataset.text = text;
+    b.textContent = text;
+    els.chips.appendChild(b);
+  }
+  if (els.heroHint) {
+    els.heroHint.textContent = "";
+    els.heroHint.appendChild(document.createTextNode(
+      (HINTS[state.lang] || HINTS["hi-IN"]).split(":")[0] + ": "));
+    const strong = document.createElement("strong");
+    strong.textContent = (HINTS[state.lang] || HINTS["hi-IN"]).split(":").slice(1).join(":").trim();
+    els.heroHint.appendChild(strong);
+  }
 }
 
 function setMicState(mode) {
@@ -128,6 +184,7 @@ function applyLang() {
   els.langSelect.value = state.lang;
   localStorage.setItem("bolbahi_lang", state.lang);
   if (state.recognition) state.recognition.lang = state.lang;
+  renderChips();
 }
 
 els.langSelect.addEventListener("change", () => {
@@ -241,11 +298,14 @@ async function confirmSave() {
       }),
     });
     setStatus("Save ho gaya ✅", "ok");
+    const kindLabel = entry.type === "payment" ? "payment" : "udhaar";
+    toast(`Saved: ${entry.customer}, ₹${entry.amount} ${kindLabel}`);
     speak(entry.spoken_reply || "Save ho gaya.");
     hideConfirmCard();
     await refreshAll();
   } catch (err) {
     setStatus("Save nahi hua: " + err.message, "error");
+    toast("Save nahi hua: " + err.message, "error");
     state.saving = false;
     els.confirmBtn.disabled = false;
   }
@@ -473,7 +533,7 @@ async function refreshLedger() {
       const td = document.createElement("td");
       td.colSpan = 4;
       td.className = "empty";
-      td.textContent = "Abhi koi entry nahi.";
+      td.textContent = "Abhi koi entry nahi, bolke shuru karo.";
       tr.appendChild(td);
       els.ledgerBody.appendChild(tr);
       return;
@@ -516,7 +576,15 @@ async function refreshLedger() {
 }
 
 async function refreshAll() {
-  await Promise.all([refreshStats(), refreshCustomers(), refreshLedger()]);
+  // Show a small spinner in the stats strip while loading.
+  const so = els.statOutstanding;
+  const prev = so.textContent;
+  so.innerHTML = '<span class="spinner" aria-label="loading"></span>';
+  try {
+    await Promise.all([refreshStats(), refreshCustomers(), refreshLedger()]);
+  } finally {
+    if (so.querySelector(".spinner")) so.textContent = prev;
+  }
 }
 
 // ---------------------------------------------------------------------------

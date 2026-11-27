@@ -36,12 +36,13 @@
 
   <main class="container">
     <!-- ===================== VOICE / INPUT CARD ===================== -->
-    <section class="card" aria-label="Record or type an entry">
-      <!-- Big mic button with clear states -->
+    <section class="card hero" aria-label="Record or type an entry">
+      <!-- Big mic button first, centered, with a short hint -->
       <button id="micBtn" class="mic-btn" aria-label="Tap to speak">
         <span class="mic-icon">🎤</span>
         <span class="mic-label" id="micLabel">Tap to speak</span>
       </button>
+      <p class="hero-hint" id="heroHint">Tap and say: <strong>Ramu ko 2 kilo chawal, 150 udhaar</strong></p>
 
       <!-- Live transcript appears here while speaking -->
       <div class="transcript-box" id="transcriptBox" aria-live="polite">
@@ -59,12 +60,8 @@
         <button id="sendBtn" class="btn-primary">Send</button>
       </div>
 
-      <!-- One-tap example chips -->
-      <div class="chips" id="chips">
-        <button class="chip" data-text="Ramu ko 150 udhaar">Ramu ko 150 udhaar</button>
-        <button class="chip" data-text="Sita ne 200 diye">Sita ne 200 diye</button>
-        <button class="chip" data-text="Ramu ka kitna baaki hai?">Ramu ka kitna baaki hai?</button>
-      </div>
+      <!-- One-tap example chips (language-aware, filled by JS) -->
+      <div class="chips" id="chips"></div>
     </section>
 
     <!-- ===================== CONFIRM CARD (hidden until parse) ===================== -->
@@ -135,6 +132,9 @@
   <footer class="app-footer">
     <p>Bolbahi · Day 2 frontend · <a href="/docs">API docs</a></p>
   </footer>
+
+  <!-- Toast notifications (success / error) -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
   <script src="/static/app.js"></script>
 </body>

@@ -1,4 +1,4 @@
-/* Bolbahi frontend styles — plain CSS, mobile-first, high contrast.
+﻿/* Bolbahi frontend styles â€” plain CSS, mobile-first, high contrast.
    No external fonts or assets so it works fully offline. */
 
 :root {
@@ -30,7 +30,7 @@ html, body {
 }
 
 .hidden { display: none !important; }
-.muted { color: var(--muted); font-size: .85rem; font-weight: 400; }
+.muted { color: var(--muted); font-size: .875rem; font-weight: 400; }
 .num { text-align: right; }
 
 /* ---------- Header ---------- */
@@ -63,7 +63,7 @@ html, body {
   align-items: center;
 }
 .stat-value { font-size: 1.35rem; font-weight: 700; color: var(--primary); }
-.stat-label { font-size: .72rem; color: var(--muted); text-transform: uppercase;
+.stat-label { font-size: .875rem; color: var(--muted); text-transform: uppercase;
   letter-spacing: .4px; }
 
 /* Language selector */
@@ -100,6 +100,16 @@ html, body {
   box-shadow: var(--shadow);
 }
 .card h2 { margin: 0 0 .8rem; font-size: 1.2rem; }
+
+/* ---------- Hero (mic first, centered, hint) ---------- */
+.hero { display: flex; flex-direction: column; align-items: center; }
+.hero-hint {
+  color: var(--muted);
+  font-size: .95rem;
+  margin: 0 0 1rem;
+  text-align: center;
+}
+.hero-hint strong { color: var(--text); }
 
 /* ---------- Mic button ---------- */
 .mic-btn {
@@ -207,7 +217,7 @@ html, body {
 .field-grid label {
   display: flex;
   flex-direction: column;
-  font-size: .8rem;
+  font-size: .875rem;
   color: var(--muted);
   gap: .25rem;
 }
@@ -219,7 +229,7 @@ html, body {
   background: var(--card-2);
   color: var(--text);
 }
-.confidence { font-size: .85rem; color: var(--muted); margin: .7rem 0 0; }
+.confidence { font-size: .875rem; color: var(--muted); margin: .7rem 0 0; }
 .confirm-actions { display: flex; gap: .6rem; margin-top: .9rem; }
 .confirm-actions button { flex: 1; }
 
@@ -263,11 +273,11 @@ html, body {
   padding: .55rem .4rem;
   border-bottom: 1px solid var(--card-2);
 }
-.ledger-table th { color: var(--muted); font-weight: 600; font-size: .8rem;
+.ledger-table th { color: var(--muted); font-weight: 600; font-size: .875rem;
   text-transform: uppercase; letter-spacing: .4px; }
 .badge {
   display: inline-block; padding: .15rem .55rem; border-radius: 999px;
-  font-size: .78rem; font-weight: 700;
+  font-size: .875rem; font-weight: 700;
 }
 .badge.credit { background: rgba(248,113,113,.18); color: var(--credit); }
 .badge.payment { background: rgba(74,222,128,.18); color: var(--payment); }
@@ -278,8 +288,40 @@ html, body {
 
 /* ---------- Footer ---------- */
 .app-footer { text-align: center; padding: 1.5rem 1rem 2rem; color: var(--muted);
-  font-size: .85rem; }
+  font-size: .875rem; }
 .app-footer a { color: var(--primary); }
+
+/* ---------- Toast (success / error) ---------- */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 1.5rem;
+  transform: translateX(-50%);
+  background: var(--ok);
+  color: #06283d;
+  font-weight: 700;
+  font-size: .95rem;
+  padding: .8rem 1.3rem;
+  border-radius: 999px;
+  box-shadow: var(--shadow);
+  z-index: 50;
+  max-width: 90vw;
+  text-align: center;
+}
+.toast.error { background: var(--danger); color: white; }
+
+/* ---------- Loading spinner ---------- */
+.spinner {
+  display: inline-block;
+  width: 1.1rem;
+  height: 1.1rem;
+  border: 3px solid rgba(56, 189, 248, .3);
+  border-top-color: var(--primary);
+  border-radius: 50%;
+  animation: spin .7s linear infinite;
+  vertical-align: middle;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
 
 /* On wider screens give the field grid a little more room. */
 @media (min-width: 480px) {
