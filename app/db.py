@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import os
 import sqlite3
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 # Default DB file lives next to the app; Docker mounts a volume over this path.
 DB_PATH = os.environ.get("BOLBAHI_DB", "bolbahi.db")
@@ -282,3 +282,75 @@ def get_summary() -> dict:
         }
     finally:
         conn.close()
+
+
+# ---------------------------------------------------------------------------
+# Demo data + reset (used by the "Load demo data" / "Reset" menu)
+# ---------------------------------------------------------------------------
+
+# (days_ago, customer, type, amount, item, quantity)
+_DEMO_ENTRIES = [
+    (14, "Ajay", "credit", 2500, "rice", "10 kilo"),
+    (13, "Ramu", "credit", 150, "chawal", "1 kilo"),
+    (13, "Mohan", "credit", 200, "atta", "2 kilo"),
+    (12, "Lata", "credit", 300, "oil", "2 litre"),
+    (11, "Sita", "credit", 200, "sugar", "1 kilo"),
+    (11, "Ajay", "credit", 300, "tea", "2 packet"),
+    (10, "Ravi", "credit", 1000, "rice", "5 kilo"),
+    (9, "Mohan", "credit", 75, "salt", "1 packet"),
+    (9, "Sita", "credit", 120, "soap", "3 bar"),
+    (8, "Ramu", "credit", 500, "atta", "5 kilo"),
+    (7, "Ajay", "payment", 1000, None, None),
+    (6, "Mohan", "payment", 50, None, None),
+    (6, "Ramu", "credit", 100, "biscuit", "2 packet"),
+    (5, "Ravi", "payment", 400, None, None),
+    (5, "Lata", "credit", 150, "dal", "1 kilo"),
+    (4, "Ravi", "credit", 250, "oil", "1 litre"),
+    (3, "Lata", "payment", 150, None, None),
+    (3, "Ravi", "payment", 200, None, None),
+    (2, "Ramu", "payment", 200, None, None),
+    (2, "Lata", "payment", 300, None, None),
+    (1, "Sita", "payment", 150, None, None),
+    (1, "Ajay", "payment", 500, None, None),
+    (1, "Mohan", "credit", 120, "ghee", "1 jar"),
+    (0, "Ramu", "credit", 200, "sugar", "2 kilo"),
+    (0, "Ravi", "payment", 150, None, None),
+]
+
+
+def reset_all() -> None:
+    """Delete every customer and transaction (hard reset)."""
+    conn = get_connection()
+    try:
+        conn.execute("DELETE FROM transactions")
+        conn.execute("DELETE FROM customers")
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def seed_demo() -> dict:
+    """Reset then insert ~25 realistic entries across 6 customers / 14 days.
+
+    One customer (Lata) ends fully cleared; others have varied repayment.
+    Returns the fresh summary.
+    """
+    reset_all()
+    conn = get_connection()
+    try:
+        now = datetime.now(timezone.utc)
+        for days_ago, customer, type_, amount, item, qty in _DEMO_ENTRIES:
+            cid = _get_or_create_customer(conn, customer)
+            created = (now - timedelta(days=days_ago)).isoformat()
+            conn.execute(
+                """
+                INSERT INTO transactions
+                    (customer_id, item, quantity, amount, type, raw_text, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """,
+                (cid, item, qty, amount, type_, None, created),
+            )
+        conn.commit()
+    finally:
+        conn.close()
+    return get_summary()

@@ -36,6 +36,18 @@
           <option value="en-IN">English</option>
         </select>
       </label>
+      <!-- Data menu: load demo / reset -->
+      <div class="menu">
+        <button id="menuBtn" class="icon-btn" aria-label="Menu" aria-haspopup="true" aria-expanded="false" data-i18n-aria="aria_menu">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
+            <circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/>
+          </svg>
+        </button>
+        <div id="menuPopover" class="menu-pop hidden">
+          <button id="loadDemoBtn" class="menu-item" data-i18n="load_demo">Load demo data</button>
+          <button id="resetBtn" class="menu-item danger" data-i18n="reset">Reset</button>
+        </div>
+      </div>
       <!-- Theme toggle -->
       <button id="themeToggle" class="icon-btn" aria-label="Toggle theme" aria-pressed="false" data-i18n-aria="theme_toggle">
         <svg class="ic-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" aria-hidden="true">
@@ -160,7 +172,20 @@
           </div>
           <button id="shareBtn" class="btn-ghost pp-share" disabled
                   title="Coming soon" data-i18n="pp_share" data-i18n-title="coming_soon">Share with lender (coming soon)</button>
+          <p class="pp-explain" id="ppExplain" data-i18n="passport_explain">Share of credit repaid on time — a trust score for your shop.</p>
         </div>
+      </section>
+
+      <!-- 7-day mini chart -->
+      <section class="panel chart-panel" aria-label="Last 7 days">
+        <div class="panel-head">
+          <h2 data-i18n="chart_title">Last 7 days</h2>
+          <div class="chart-legend">
+            <span class="lg"><i class="dot credit"></i><span data-i18n="chart_credit">Credit</span></span>
+            <span class="lg"><i class="dot payment"></i><span data-i18n="chart_payment">Received</span></span>
+          </div>
+        </div>
+        <svg id="chart" class="chart" viewBox="0 0 320 150" preserveAspectRatio="none" role="img" aria-label="Last 7 days"></svg>
       </section>
 
       <!-- Customers -->

@@ -43,6 +43,8 @@ const els = {
   recentList: $("recentList"),
   ppRing: $("ppRing"), ppRate: $("ppRate"), ppStatus: $("ppStatus"),
   ppActive: $("ppActive"), ppEntries: $("ppEntries"), ppDays: $("ppDays"),
+  menuBtn: $("menuBtn"), menuPopover: $("menuPopover"),
+  loadDemoBtn: $("loadDemoBtn"), resetBtn: $("resetBtn"), chart: $("chart"),
 };
 
 // 6 brand-compatible hues: teal, saffron, indigo, rose, olive, slate.
@@ -562,11 +564,18 @@ function customerRow(c) {
   row.addEventListener("click", () => showCustomer(c.customer));
   return row;
 }
+function demoButton() {
+  const b = document.createElement("button");
+  b.className = "btn-ghost"; b.style.flex = "0 0 auto";
+  b.textContent = tr("load_demo");
+  b.addEventListener("click", loadDemo);
+  return b;
+}
 function emptyCustomers() {
   const d = document.createElement("div"); d.className = "empty";
   d.innerHTML = '<svg viewBox="0 0 64 64" width="72" height="72" fill="none"><circle cx="24" cy="24" r="10" stroke="var(--ink-soft)" stroke-width="3"/><path d="M8 54c0-9 7-16 16-16s16 7 16 16" stroke="var(--ink-soft)" stroke-width="3"/><circle cx="46" cy="22" r="7" stroke="var(--brand)" stroke-width="3"/></svg>';
   const p = document.createElement("p"); p.textContent = tr("empty_customers");
-  d.appendChild(p); return d;
+  d.appendChild(p); d.appendChild(demoButton()); return d;
 }
 async function showCustomer(name) {
   els.custModalTitle.textContent = name;
@@ -644,7 +653,7 @@ function emptyLedger() {
   const d = document.createElement("div"); d.className = "empty";
   d.innerHTML = '<svg viewBox="0 0 64 64" width="72" height="72" fill="none"><rect x="10" y="12" width="44" height="40" rx="6" stroke="var(--ink-soft)" stroke-width="3"/><path d="M20 26h24M20 36h16" stroke="var(--ink-soft)" stroke-width="3" stroke-linecap="round"/><circle cx="48" cy="46" r="10" fill="var(--accent)"/><path d="M45 46h6M48 43v6" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg>';
   const p = document.createElement("p"); p.textContent = tr("empty_ledger");
-  d.appendChild(p); return d;
+  d.appendChild(p); d.appendChild(demoButton()); return d;
 }
 function showUndo(id) {
   state.lastEntryId = id; state.undoTimer && clearTimeout(state.undoTimer);
@@ -662,12 +671,87 @@ async function undoLast() {
   } catch (err) { toast(tr("toast_undo_fail", { err: err.message }), "error"); }
 }
 async function refreshAll() {
-  await Promise.all([refreshStats(), refreshPassport(), refreshCustomers(), refreshLedger(), refreshRecent()]);
+  await Promise.all([refreshStats(), refreshPassport(), refreshCustomers(), refreshLedger(), refreshRecent(), renderChart()]);
+}
+
+// ---------- 10d. 7-DAY MINI CHART (inline SVG, no library) ----------
+function _dayKey(d) { return d.toISOString().slice(0, 10); }
+async function renderChart() {
+  try {
+    const rows = await api("/api/ledger");
+    const now = new Date();
+    const base = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+    const days = [];
+    for (let i = 6; i >= 0; i--) {
+      days.push({ date: new Date(base - i * 86400000), credit: 0, payment: 0 });
+    }
+    const idx = {};
+    days.forEach((d, i) => { idx[_dayKey(d.date)] = i; });
+    for (const r of rows) {
+      const k = _dayKey(new Date(r.created_at));
+      if (k in idx) {
+        if (r.type === "credit") days[idx[k]].credit += r.amount;
+        else days[idx[k]].payment += r.amount;
+      }
+    }
+    drawChart(days);
+  } catch (_) { /* chart is best-effort */ }
+}
+function drawChart(days) {
+  const W = 320, H = 150, padB = 18, padT = 8;
+  const plotH = H - padB - padT;
+  const max = Math.max(1, ...days.map((d) => Math.max(d.credit, d.payment)));
+  const group = W / days.length;
+  const bw = Math.min(14, group * 0.32);
+  let svg = `<line class="axis" x1="0" y1="${H - padB}" x2="${W}" y2="${H - padB}"/>`;
+  days.forEach((d, i) => {
+    const cx = i * group + group / 2;
+    const ch = (d.credit / max) * plotH;
+    const ph = (d.payment / max) * plotH;
+    const x1 = cx - bw - 1, x2 = cx + 1;
+    const yBase = H - padB;
+    svg += `<rect class="bar-credit" x="${x1.toFixed(1)}" y="${(yBase - ch).toFixed(1)}" width="${bw.toFixed(1)}" height="${ch.toFixed(1)}" rx="2"/>`;
+    svg += `<rect class="bar-payment" x="${x2.toFixed(1)}" y="${(yBase - ph).toFixed(1)}" width="${bw.toFixed(1)}" height="${ph.toFixed(1)}" rx="2"/>`;
+    svg += `<text class="day-lbl" x="${cx.toFixed(1)}" y="${H - 5}" text-anchor="middle">${d.date.getUTCDate()}</text>`;
+  });
+  els.chart.innerHTML = svg;
+}
+
+// ---------- 10e. DEMO DATA / RESET ----------
+async function loadDemo() {
+  try {
+    await api("/api/demo/seed", { method: "POST" });
+    toast(tr("demo_loaded"));
+    await refreshAll();
+  } catch (err) { toast(tr("seed_fail", { err: err.message }), "error"); }
+}
+async function resetData() {
+  if (!window.confirm(tr("reset_title") + "\n\n" + tr("reset_body"))) return;
+  try {
+    await api("/api/demo/reset", { method: "POST" });
+    toast(tr("reset_done"));
+    await refreshAll();
+  } catch (err) { toast(tr("reset_fail", { err: err.message }), "error"); }
+}
+function closeMenu() {
+  els.menuPopover.classList.add("hidden");
+  els.menuBtn.setAttribute("aria-expanded", "false");
 }
 
 // ---------- 13. EVENTS ----------
 els.micBtn.addEventListener("click", toggleMic);
 els.clearTranscript.addEventListener("click", clearTranscript);
+els.menuBtn.addEventListener("click", (e) => {
+  e.stopPropagation();
+  const open = !els.menuPopover.classList.contains("hidden");
+  els.menuPopover.classList.toggle("hidden", open);
+  els.menuBtn.setAttribute("aria-expanded", String(!open));
+});
+els.loadDemoBtn.addEventListener("click", () => { closeMenu(); loadDemo(); });
+els.resetBtn.addEventListener("click", () => { closeMenu(); resetData(); });
+document.addEventListener("click", (e) => {
+  if (!e.target.closest(".menu")) closeMenu();
+});
 els.sendBtn.addEventListener("click", () => { const v = els.typedInput.value; els.typedInput.value = ""; handleUtterance(v); });
 els.typedInput.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); els.sendBtn.click(); } });
 els.chips.addEventListener("click", (e) => {

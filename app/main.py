@@ -159,6 +159,20 @@ def api_passport() -> dict:
     return db.get_passport()
 
 
+@app.post("/api/demo/seed")
+def api_demo_seed() -> dict:
+    """Reset and load ~25 realistic demo entries (6 customers, 14 days)."""
+    summary = db.seed_demo()
+    return {"seeded": True, "summary": summary}
+
+
+@app.post("/api/demo/reset")
+def api_demo_reset() -> dict:
+    """Delete all customers and entries."""
+    db.reset_all()
+    return {"reset": True}
+
+
 # ---------------------------------------------------------------------------
 # Optional LLM parser (only works if ANTHROPIC_API_KEY is set)
 # ---------------------------------------------------------------------------

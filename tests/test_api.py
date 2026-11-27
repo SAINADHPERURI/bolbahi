@@ -185,3 +185,25 @@ def test_parse_llm_without_key(client, monkeypatch):
     r = client.post("/api/parse-llm", json={"text": "Ramu ko 150 udhaar"})
     assert r.status_code == 200
     assert r.json() == {"error": "key not set"}
+
+
+def test_demo_seed_and_reset(client):
+    # Empty to start.
+    assert client.get("/api/customers").json() == []
+    # Load demo data.
+    r = client.post("/api/demo/seed")
+    assert r.status_code == 200
+    summary = r.json()["summary"]
+    assert summary["customer_count"] == 6
+    assert summary["total_outstanding"] > 0
+    customers = client.get("/api/customers").json()
+    assert len(customers) == 6
+    # Exactly one cleared customer (balance 0).
+    cleared = [c for c in customers if c["balance"] == 0]
+    assert len(cleared) == 1
+    # ~25 ledger entries over the last 14 days.
+    assert len(client.get("/api/ledger").json()) == 25
+    # Reset wipes everything.
+    assert client.post("/api/demo/reset").json() == {"reset": True}
+    assert client.get("/api/customers").json() == []
+    assert client.get("/api/ledger").json() == []

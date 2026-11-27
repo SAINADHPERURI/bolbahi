@@ -504,6 +504,36 @@ html[lang="hi"] body, html[lang="te"] body { line-height: 1.7; }
 .pp-num { font-size: 1.2rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .pp-lbl { font-size: .82rem; color: var(--ink-soft); }
 .pp-share { width: 100%; margin-top: var(--s2); }
+.pp-explain { font-size: .85rem; color: var(--ink-soft); margin: var(--s2) 0 0; }
+
+/* ---------- 12e. DATA MENU ---------- */
+.menu { position: relative; }
+.menu-pop {
+  position: absolute; right: 0; top: calc(100% + var(--s2)); z-index: 50;
+  background: var(--surface); border: 1px solid var(--line);
+  border-radius: var(--radius-input); box-shadow: var(--sh-2);
+  padding: var(--s1); min-width: 190px; display: flex; flex-direction: column; gap: 2px;
+}
+.menu-item {
+  text-align: left; background: none; border: none; cursor: pointer;
+  padding: var(--s2) var(--s3); border-radius: 10px;
+  font-size: .95rem; font-weight: 600; color: var(--ink);
+}
+.menu-item:hover { background: var(--surface-2); }
+.menu-item.danger { color: var(--owe); }
+
+/* ---------- 12f. 7-DAY CHART ---------- */
+.chart-panel { padding-bottom: var(--s4); }
+.chart-legend { display: flex; gap: var(--s3); font-size: .8rem; color: var(--ink-soft); }
+.chart-legend .lg { display: inline-flex; align-items: center; gap: 6px; }
+.chart-legend .dot { width: 10px; height: 10px; border-radius: 3px; }
+.chart-legend .dot.credit { background: var(--owe); }
+.chart-legend .dot.payment { background: var(--paid); }
+.chart { width: 100%; height: 150px; display: block; }
+.chart .bar-credit { fill: var(--owe); }
+.chart .bar-payment { fill: var(--paid); }
+.chart .axis { stroke: var(--line); stroke-width: 1; }
+.chart .day-lbl { fill: var(--ink-soft); font-size: 9px; }
 
 /* ---------- 13. RESPONSIVE ---------- */
 @media (max-width: 1023px) {
