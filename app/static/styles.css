@@ -58,7 +58,11 @@
 
 /* ---------- 3. BASE ---------- */
 * { box-sizing: border-box; }
-html, body { margin: 0; padding: 0; }
+html, body { margin: 0; padding: 0; max-width: 100%; }
+body { overflow-x: hidden; }
+/* flex/grid children must be allowed to shrink so nothing overflows */
+.topbar > *, .content > *, .summary > *, .panel-head > * { min-width: 0; }
+.amount-input, .typed input, .field input, .search { min-width: 0; }
 body {
   background: var(--bg);
   color: var(--ink);
@@ -85,8 +89,8 @@ html[lang="hi"] body, html[lang="te"] body { line-height: 1.7; }
 .logo-mark {
   display: grid; place-items: center;
   width: 46px; height: 46px; border-radius: 15px;
-  background: linear-gradient(135deg, var(--brand), var(--accent));
-  box-shadow: var(--sh-2), inset 0 1px 0 rgba(255,255,255,.35);
+  background: var(--brand);
+  box-shadow: var(--sh-1), inset 0 1px 0 rgba(255,255,255,.25);
 }
 .brand-name { font-size: 1.35rem; font-weight: 700; letter-spacing: -.02em; color: var(--ink); }
 .topbar-actions { display: flex; align-items: center; gap: var(--s2); }
@@ -546,21 +550,32 @@ html[lang="hi"] body, html[lang="te"] body { line-height: 1.7; }
   .summary { gap: var(--s2); }
 }
 @media (max-width: 767px) {
-  /* mic lives in a fixed bottom dock (safe-area aware); leave room so it
-     never covers the transcript / chips / typed box. */
-  .app { padding-bottom: calc(104px + env(safe-area-inset-bottom)); }
+  /* page leaves room for the fixed dock (dock height + 24px) so the typed
+     input and last list items are never hidden behind it. */
+  .app { padding-bottom: calc(120px + env(safe-area-inset-bottom)); }
   .voice-stage { position: static; }
 
-  /* top bar: keep brand + 3 controls on one tidy row */
-  .topbar { gap: var(--s2); padding: var(--s2) var(--s3); }
+  /* header: language pill + menu + theme fully inside, 16px side padding */
+  .topbar { gap: var(--s2); padding: var(--s2) 16px; }
   .brand { gap: var(--s2); min-width: 0; }
-  .brand-name { font-size: 1.15rem; }
+  .brand-name { font-size: 1.15rem; white-space: nowrap; }
   .logo-mark { width: 40px; height: 40px; border-radius: 13px; }
-  .topbar-actions { gap: 6px; }
-  .lang-pill { padding: 6px var(--s2); }
-  .lang-pill select { font-size: .85rem; }
-  .icon-btn { width: 38px; height: 38px; }
+  .topbar-actions { gap: 6px; min-width: 0; }
+  .lang-pill { padding: 6px var(--s2); min-width: 0; }
+  .lang-pill select { font-size: .85rem; max-width: 96px; }
+  .icon-btn { width: 38px; height: 38px; flex: 0 0 auto; }
 
+  /* mobile order (top→bottom): hint, transcript, understood, chips, typed,
+     status, recent. The mic is the fixed dock, so the card shows no mic. */
+  .hero-hint { order: 1; }
+  .transcript { order: 2; }
+  .understood { order: 3; }
+  .chips { order: 4; }
+  .typed { order: 5; }
+  .status-msg { order: 6; }
+  .recent { order: 7; }
+
+  /* bottom dock: full viewport width, mic only, safe-area aware */
   .mic-dock {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
     flex-direction: row; justify-content: center; gap: var(--s4);
@@ -571,7 +586,6 @@ html[lang="hi"] body, html[lang="te"] body { line-height: 1.7; }
   .mic-btn { width: 76px; height: 76px; }
   .mic-btn .mic-ic { width: 30px; height: 30px; }
   .mic-label { display: none; }
-  .transcript, .chips, .typed { order: 2; }
 
   /* summary: 3 equal, shrink-proof columns */
   .summary { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s2); }
@@ -588,13 +602,9 @@ html[lang="hi"] body, html[lang="te"] body { line-height: 1.7; }
   .panel-head { flex-wrap: wrap; gap: var(--s2); }
   .chart-legend { width: 100%; }
 
-  /* chips scroll horizontally instead of wrapping into a tall block */
-  .chips {
-    flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start;
-    padding-bottom: 2px; -webkit-overflow-scrolling: touch; scrollbar-width: none;
-  }
-  .chips::-webkit-scrollbar { display: none; }
-  .chip { flex: 0 0 auto; }
+  /* chips wrap onto multiple lines (8px gaps), never clip */
+  .chips { flex-wrap: wrap; gap: 8px; justify-content: flex-start; }
+  .chip { max-width: 100%; white-space: normal; word-break: break-word; }
 
   /* confirm + customer sheets become bottom sheets */
   .modal { align-items: flex-end; }
