@@ -25,6 +25,7 @@ const els = {
   themeToggle: $("themeToggle"), langSelect: $("langSelect"),
   micBtn: $("micBtn"), micLabel: $("micLabel"),
   transcriptBox: $("transcriptBox"), transcriptPlaceholder: $("transcriptPlaceholder"),
+  transcriptText: $("transcriptText"), clearTranscript: $("clearTranscript"),
   heroHint: $("heroHint"), chips: $("chips"),
   typedInput: $("typedInput"), sendBtn: $("sendBtn"), statusMsg: $("statusMsg"),
   statOutstanding: $("statOutstanding"), statCustomers: $("statCustomers"),
@@ -50,9 +51,47 @@ const AVATAR_COLORS = ["#0F766E", "#F59E0B", "#4F46E5", "#E11D48", "#65A30D", "#
 // ---------- 2. HELPERS ----------
 const LANGKEY = () => (state.lang.split("-")[0] || "en");
 function tr(key, vars) { return window.I18N ? I18N.t(key, vars) : key; }
-function speak(text) { if (!text || !window.VOICE) return; VOICE.speak(text, LANGKEY()); }
+function speak(text) {
+  if (!text || !window.VOICE) return;
+  const ok = VOICE.speak(text, LANGKEY());
+  if (ok) {
+    els.micBtn.classList.add("speaking");
+    clearTimeout(speak._t);
+    const words = String(text).split(/\s+/).length;
+    speak._t = setTimeout(() => els.micBtn.classList.remove("speaking"),
+      Math.max(1500, words * 320));
+  }
+}
 const nf = new Intl.NumberFormat("en-IN");
 function fmt(n) { return nf.format(n); }
+
+// Live transcript with a typewriter reveal + clear button.
+let typeTimer = null;
+function setTranscript(text, typing = true) {
+  if (typeTimer) { clearInterval(typeTimer); typeTimer = null; }
+  const t = text || "";
+  els.transcriptPlaceholder.classList.toggle("hidden", !!t);
+  els.clearTranscript.classList.toggle("hidden", !t);
+  const el = els.transcriptText;
+  if (!typing || reduceMotion || !t) {
+    el.textContent = t; el.classList.remove("typing"); return;
+  }
+  el.textContent = ""; el.classList.add("typing");
+  let i = 0;
+  typeTimer = setInterval(() => {
+    el.textContent = t.slice(0, ++i);
+    if (i >= t.length) {
+      clearInterval(typeTimer); typeTimer = null; el.classList.remove("typing");
+    }
+  }, 12);
+}
+function clearTranscript() {
+  if (typeTimer) { clearInterval(typeTimer); typeTimer = null; }
+  els.transcriptText.textContent = "";
+  els.transcriptText.classList.remove("typing");
+  els.clearTranscript.classList.add("hidden");
+  els.transcriptPlaceholder.classList.remove("hidden");
+}
 
 async function api(path, options) {
   const res = await fetch(path, options);
@@ -190,8 +229,7 @@ function setMicState(mode) {
 async function handleUtterance(text) {
   text = (text || "").trim();
   if (!text) return;
-  els.transcriptPlaceholder.classList.add("hidden");
-  els.transcriptBox.textContent = text;
+  setTranscript(text);
   setStatus(""); setMicState("processing");
   try {
     const p = await api("/api/parse", {
@@ -372,15 +410,19 @@ function setupRecognition() {
   }
   const rec = new RecognitionCtor();
   rec.lang = state.lang; rec.interimResults = true; rec.continuous = false;
-  rec.onstart = () => { state.listening = true; setMicState("listening"); setStatus(""); };
+  rec.onstart = () => {
+    state.listening = true; setMicState("listening"); setStatus("");
+    // Never speak over the user: stop any ongoing reply.
+    if (window.VOICE) VOICE.cancel();
+    els.micBtn.classList.remove("speaking");
+  };
   rec.onresult = (e) => {
     let finalText = "", interim = "";
     for (let i = e.resultIndex; i < e.results.length; i++) {
       const t = e.results[i][0].transcript;
       if (e.results[i].isFinal) finalText += t; else interim += t;
     }
-    els.transcriptPlaceholder.classList.add("hidden");
-    els.transcriptBox.textContent = finalText || interim;
+    setTranscript(finalText || interim, false);
     if (finalText && state.pending && !state.saving) handleSpokenConfirmation(finalText);
     else if (finalText) rec._finalText = finalText;
   };
@@ -625,6 +667,7 @@ async function refreshAll() {
 
 // ---------- 13. EVENTS ----------
 els.micBtn.addEventListener("click", toggleMic);
+els.clearTranscript.addEventListener("click", clearTranscript);
 els.sendBtn.addEventListener("click", () => { const v = els.typedInput.value; els.typedInput.value = ""; handleUtterance(v); });
 els.typedInput.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); els.sendBtn.click(); } });
 els.chips.addEventListener("click", (e) => {

@@ -190,6 +190,14 @@ html[lang="hi"] body, html[lang="te"] body { line-height: 1.7; }
 .mic-btn.processing .glow-ring { display: none; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
+/* speaking: animated speaker icon (hides the mic glyph) */
+.speaker-ic { display: none; position: relative; z-index: 3; }
+.mic-btn.speaking .speaker-ic { display: block; }
+.mic-btn.speaking .mic-ic, .mic-btn.speaking .wave { display: none; }
+.mic-btn.speaking .glow-ring { display: none; }
+.mic-btn.speaking .spk-wave { animation: spk 1s ease-in-out infinite; transform-origin: 16px 12px; }
+@keyframes spk { 0%,100% { opacity: .35; } 50% { opacity: 1; } }
+
 /* error: shake + red outline */
 .mic-btn.error { outline: 3px solid var(--owe); animation: shake .4s; }
 .mic-btn.error .glow-ring { display: none; }
@@ -208,6 +216,20 @@ html[lang="hi"] body, html[lang="te"] body { line-height: 1.7; }
   position: relative;
 }
 .transcript .placeholder { color: var(--ink-soft); font-weight: 400; }
+.t-text { white-space: pre-wrap; }
+.t-text.typing::after {
+  content: ""; display: inline-block; width: 2px; height: 1.1em;
+  background: var(--brand); margin-left: 2px; vertical-align: text-bottom;
+  animation: caret .8s steps(1) infinite;
+}
+@keyframes caret { 50% { opacity: 0; } }
+.t-clear {
+  position: absolute; top: var(--s2); right: var(--s2);
+  width: 28px; height: 28px; border-radius: 50%; border: none; cursor: pointer;
+  background: var(--surface); color: var(--ink-soft); font-size: 1.1rem; line-height: 1;
+  box-shadow: var(--sh-1);
+}
+.t-clear:active { transform: scale(.94); }
 .hero-hint { font-size: .9rem; color: var(--ink-soft); text-align: center; margin: 0; }
 .hero-hint strong { color: var(--ink); }
 
