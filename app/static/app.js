@@ -288,26 +288,40 @@ async function handleUtterance(text) {
 }
 
 // "What I Understood" panel: extracted chips + source badge + reply text.
+// Handles BOTH shapes: a single result (top-level fields) and a multi-entry
+// result (entries[]). One row of chips is rendered per entry; empty fields are
+// skipped so a chip is never rendered blank.
 function renderUnderstood(p, reply) {
   els.uChips.textContent = "";
-  const add = (label, val) => {
-    if (val == null || val === "") return;
-    const c = document.createElement("span");
-    c.className = "u-chip";
-    const k = document.createElement("span");
-    k.className = "u-k"; k.textContent = label + ": ";
-    const v = document.createElement("span");
-    v.className = "u-v"; v.textContent = val;
-    c.appendChild(k); c.appendChild(v);
-    els.uChips.appendChild(c);
+  const typeLabelFor = (intent) => (
+    intent === "add_payment" ? tr("type_payment")
+      : intent === "add_credit" ? tr("type_credit")
+        : intent === "balance_query" ? tr("type_balance")
+          : (intent || "")
+  );
+  const entryRow = (e) => {
+    const row = document.createElement("div");
+    row.className = "u-entry";
+    const add = (label, val) => {
+      if (val == null || val === "") return; // never render an empty chip
+      const c = document.createElement("span");
+      c.className = "u-chip";
+      const k = document.createElement("span");
+      k.className = "u-k"; k.textContent = label + ": ";
+      const v = document.createElement("span");
+      v.className = "u-v"; v.textContent = val;
+      c.appendChild(k); c.appendChild(v);
+      row.appendChild(c);
+    };
+    add(tr("u_customer"), dname(e.customer));
+    add(tr("u_amount"), e.amount != null ? "₹" + fmt(e.amount) : null);
+    add(tr("u_type"), typeLabelFor(e.intent));
+    if (e.item) add(tr("u_item"), e.item);
+    if (e.quantity) add(tr("u_qty"), e.quantity);
+    return row;
   };
-  add(tr("u_customer"), dname(p.customer));
-  add(tr("u_amount"), p.amount != null ? "₹" + fmt(p.amount) : null);
-  const typeLabel = p.intent === "add_payment" ? tr("type_payment")
-    : (p.intent === "add_credit" ? tr("type_credit") : p.intent);
-  add(tr("u_type"), typeLabel);
-  if (p.item) add(tr("u_item"), p.item);
-  if (p.quantity) add(tr("u_qty"), p.quantity);
+  const entries = (Array.isArray(p.entries) && p.entries.length) ? p.entries : [p];
+  entries.forEach((e) => els.uChips.appendChild(entryRow(e)));
   els.uSource.textContent = p.source === "ai" ? tr("source_ai") : tr("source_rules");
   els.uReply.textContent = reply || "";
   els.understood.classList.remove("hidden");

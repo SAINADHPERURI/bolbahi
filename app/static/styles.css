@@ -639,7 +639,8 @@ body.drawer-open { overflow: hidden; }
 }
 .u-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--s2); }
 .u-title { font-size: .9rem; font-weight: 700; color: var(--ink); text-transform: uppercase; letter-spacing: .03em; }
-.u-chips { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.u-chips { display: flex; flex-direction: column; gap: var(--s2); }
+.u-entry { display: flex; flex-wrap: wrap; gap: var(--s2); }
 .u-chip {
   background: var(--surface); border: 1px solid var(--line); color: var(--ink);
   border-radius: var(--radius-pill); padding: var(--s1) var(--s3);
