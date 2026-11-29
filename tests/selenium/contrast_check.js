@@ -42,9 +42,13 @@ function ratio(fg, bg) {
   await page.goto(BASE, { waitUntil: 'networkidle' });
   await page.evaluate(() => localStorage.setItem('bolbahi_lang', 'en-IN'));
   await page.reload({ waitUntil: 'networkidle' });
+  // Readiness gate: app + i18n ready before we drive the input.
+  await page.waitForSelector('#typedInput', { timeout: 15000 });
+  await page.waitForFunction(() => window.I18N && window.I18N.DICT, null, { timeout: 15000 });
   // Reveal the panel with a long-ish value to also exercise wrapping.
-  await page.fill('#typedInput', 'Ramu 100'); await page.click('#sendBtn');
-  await page.waitForSelector('#understood:not(.hidden)', { timeout: 8000 });
+  await page.fill('#typedInput', 'Ramu 100');
+  await page.click('#sendBtn');
+  await page.waitForSelector('#understood:not(.hidden)', { timeout: 15000 });
 
   let failures = 0;
   for (const theme of ['light', 'dark']) {
