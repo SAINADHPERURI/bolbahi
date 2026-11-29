@@ -26,3 +26,7 @@ package.json
 package-lock.json
 test-results/
 playwright-report/
+
+# Selenium failure artifacts (keep the folder via .gitkeep)
+tests/selenium/artifacts/*
+!tests/selenium/artifacts/.gitkeep
