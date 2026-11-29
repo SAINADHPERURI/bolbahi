@@ -186,9 +186,9 @@ def test_timeout(monkeypatch):
 
 def test_circuit_breaker(monkeypatch):
     llm = _configure(monkeypatch)
-    # 3 consecutive failures open the circuit.
+    # CIRCUIT_FAIL_THRESHOLD consecutive failures open the circuit.
     _patch_post(monkeypatch, [httpx.TimeoutException("t")])
-    for _ in range(3):
+    for _ in range(llm.CIRCUIT_FAIL_THRESHOLD):
         assert llm.llm_parse("Ramu 150", ip="1.1.1.1") == {"error": "ai failed"}
     # Next call is skipped by the open circuit (no HTTP attempted).
     calls = _patch_post(monkeypatch, [_FakeResp(200, _ok_body([

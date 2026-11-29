@@ -87,19 +87,25 @@ def api_parse(req: ParseRequest, request: Request) -> dict:
     configured, try the LLM fallback. The AI result is used only if valid;
     otherwise the rule result is returned. Either way the caller sees
     ``source`` ("ai" or "rules") so the confirm card can badge it.
+
+    Safety: the rule parser can only emit a single entry and, for a
+    multi-entry sentence, pairs the wrong name/amount. So if the sentence
+    looks multi-entry and the AI is unavailable, we return ``unknown`` rather
+    than a silently-wrong single record (the UI then asks the user to repeat).
     """
     rule = parser.parse(req.text)
     if not _should_try_ai(req.text, rule) or not llm.is_configured():
         rule.setdefault("source", "rules")
-        return rule
+        return _guard_multi(req.text, rule)
 
     ip = request.client.host if request.client else "unknown"
     ai = llm.llm_parse(req.text, ip=ip)
     if "error" not in ai:
         return ai
-    # AI failed or not configured -> fall back to the rule result.
+    # AI failed or not configured -> fall back to the rule result, but never
+    # emit a garbled single entry for a multi-entry utterance.
     rule.setdefault("source", "rules")
-    return rule
+    return _guard_multi(req.text, rule)
 
 
 @app.post("/api/entries")
@@ -248,6 +254,21 @@ def _should_try_ai(text: str, rule: dict) -> bool:
     if _looks_multi_entry(text):
         return True
     return False
+
+
+def _guard_multi(text: str, rule: dict) -> dict:
+    """Never emit a garbled single entry for a multi-entry utterance.
+
+    The rule parser is single-entry only; given "Ramu 150 aur Sita 200" it
+    returns one wrong record (first name + last amount). When the AI is
+    unavailable we would rather ask the user to repeat than save bad data.
+    """
+    if _looks_multi_entry(text) and rule.get("intent") != "unknown":
+        blocked = dict(rule)
+        blocked["intent"] = "unknown"
+        blocked["entries"] = []
+        return blocked
+    return rule
 
 
 def _spoken_reply(customer: str, balance: int) -> str:

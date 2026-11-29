@@ -40,15 +40,15 @@ from app import parser as rule_parser
 
 DEFAULT_BASE_URL = "https://tokenharbor.ai/v1"
 TEXT_LIMIT = 300
-REQUEST_TIMEOUT = 8.0
+REQUEST_TIMEOUT = 20.0
 MAX_AMOUNT = 10_000_000  # clamp to a sane rupee range
 MIN_AMOUNT = 0
 
 # Rate / cost control
 HOURLY_LIMIT_PER_IP = 20
 DAILY_CAP_DEFAULT = 200
-CIRCUIT_FAIL_THRESHOLD = 3
-CIRCUIT_COOLDOWN = 60.0  # seconds
+CIRCUIT_FAIL_THRESHOLD = 5
+CIRCUIT_COOLDOWN = 30.0  # seconds
 
 SYSTEM_PROMPT = (
     "Extract kirana ledger entries from one spoken sentence in Hinglish, "
@@ -240,7 +240,7 @@ def _post_chat(messages: list[dict]) -> str:
         "model": _model(),
         "messages": messages,
         "temperature": 0,
-        "max_tokens": 300,
+        "max_tokens": 512,
     }
     with httpx.Client(timeout=REQUEST_TIMEOUT) as client:
         resp = client.post(url, headers=headers, json=payload)

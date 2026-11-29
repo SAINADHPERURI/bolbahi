@@ -226,6 +226,19 @@ def test_parse_llm_without_key(client, monkeypatch):
     assert r.json() == {"error": "key not set"}
 
 
+def test_multi_entry_guarded_without_ai(client, monkeypatch):
+    """Without AI, a multi-entry sentence must NOT yield a garbled single entry."""
+    monkeypatch.delenv("TOKENHARBOR_API_KEY", raising=False)
+    monkeypatch.delenv("TOKENHARBOR_MODEL", raising=False)
+    r = client.post("/api/parse", json={"text": "Ramu 150 aur Sita 200"})
+    body = r.json()
+    assert body["intent"] == "unknown"
+    assert body.get("entries") == []
+    # A single-entry sentence still parses via rules.
+    r2 = client.post("/api/parse", json={"text": "Ramu ko 150 udhaar"})
+    assert r2.json()["intent"] == "add_credit"
+
+
 def test_demo_seed_and_reset(client):
     # Empty to start.
     assert client.get("/api/customers").json() == []
