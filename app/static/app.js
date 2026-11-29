@@ -281,12 +281,15 @@ async function handleUtterance(text) {
 // "What I Understood" panel: extracted chips + source badge + reply text.
 function renderUnderstood(p, reply) {
   els.uChips.textContent = "";
-  const add = (label, val, color) => {
+  const add = (label, val) => {
     if (val == null || val === "") return;
     const c = document.createElement("span");
     c.className = "u-chip";
-    if (color) c.style.color = color;
-    c.textContent = label + ": " + val;
+    const k = document.createElement("span");
+    k.className = "u-k"; k.textContent = label + ": ";
+    const v = document.createElement("span");
+    v.className = "u-v"; v.textContent = val;
+    c.appendChild(k); c.appendChild(v);
     els.uChips.appendChild(c);
   };
   add(tr("u_customer"), p.customer);

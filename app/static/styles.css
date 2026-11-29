@@ -12,7 +12,7 @@
   --surface: #FFFFFF;
   --surface-2: #F4EEE3;
   --ink: #1F2937;
-  --ink-soft: #6B7280;
+  --ink-soft: #5B636E;
   --line: #E8DFCF;
   --brand: #0F766E;
   --brand-deep: #0B5A54;
@@ -349,7 +349,7 @@ body.drawer-open { overflow: hidden; }
 
 .typed {
   display: flex; gap: var(--s2); width: 100%;
-  background: #fff; border: 1px solid rgba(255,255,255,.3);
+  background: #fff; border: 1px solid rgba(255,255,255,.3); color: var(--ink);
   border-radius: var(--radius-pill); padding: var(--s1) var(--s1) var(--s1) var(--s4);
   align-items: center;
 }
@@ -634,15 +634,20 @@ body.drawer-open { overflow: hidden; }
 /* ---------- 13b. WHAT I UNDERSTOOD ---------- */
 .understood {
   width: 100%; background: var(--surface-2); border: 1px solid var(--line);
+  color: var(--ink);
   border-radius: var(--radius-card); padding: var(--s3) var(--s4);
 }
 .u-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--s2); }
 .u-title { font-size: .9rem; font-weight: 700; color: var(--ink); text-transform: uppercase; letter-spacing: .03em; }
 .u-chips { display: flex; flex-wrap: wrap; gap: var(--s2); }
-.u-chip { background: var(--surface); border: 1px solid var(--line);
-  color: var(--ink);
-  border-radius: var(--radius-pill); padding: var(--s1) var(--s3); font-size: .9rem; font-weight: 600; }
-.u-reply { margin: var(--s2) 0 0; font-size: .92rem; color: var(--ink); }
+.u-chip {
+  background: var(--surface); border: 1px solid var(--line); color: var(--ink);
+  border-radius: var(--radius-pill); padding: var(--s1) var(--s3);
+  font-size: .9rem; font-weight: 600; max-width: 100%; overflow-wrap: anywhere;
+}
+.u-chip .u-k { color: var(--ink-soft); font-weight: 600; }
+.u-chip .u-v { color: var(--ink); font-weight: 700; }
+.u-reply { margin: var(--s2) 0 0; font-size: .9rem; color: var(--ink-soft); }
 
 /* ---------- 13c. RECENT ACTIVITY ---------- */
 .recent-panel .panel-head { margin-bottom: var(--s2); }
