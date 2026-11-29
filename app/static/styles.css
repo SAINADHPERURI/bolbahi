@@ -395,7 +395,7 @@ body.drawer-open { overflow: hidden; }
 [data-theme="dark"] .ob-cta { color: #062521; }
 
 /* ---------- 8. SUMMARY (KPI) ---------- */
-.summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s3); }
+.summary { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: var(--s3); }
 .stat {
   background: var(--surface); border: 1px solid var(--line);
   border-radius: var(--radius-card); padding: var(--s4);
@@ -404,7 +404,7 @@ body.drawer-open { overflow: hidden; }
   transition: transform .15s ease, box-shadow .15s ease;
 }
 .stat:hover { transform: translateY(-2px); box-shadow: var(--sh-2); }
-.stat-primary { grid-column: span 2; }
+.stat-primary { grid-column: auto; }
 .stat-ic { width: 36px; height: 36px; border-radius: 10px; display: grid;
   place-items: center; margin-bottom: var(--s1); }
 .stat-ic.owe { background: var(--owe-bg); color: var(--owe); }
@@ -783,6 +783,9 @@ body.drawer-open { overflow: hidden; }
   .hero { grid-template-columns: 1fr; gap: var(--s6); padding: var(--s6) var(--s4); }
   .hero-copy { text-align: center; align-items: center; }
   .hero-headline { font-size: 1.7rem; }
+  /* KPI: 2 columns, Total owed spans both, the other two share a row. */
+  .summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stat-primary { grid-column: 1 / -1; }
 }
 @media (max-width: 767px) {
   /* page leaves room for the fixed dock (dock height + 24px) so the typed
@@ -823,9 +826,9 @@ body.drawer-open { overflow: hidden; }
   .view[data-view="home"] .mic-btn .mic-ic { width: 30px; height: 30px; }
   .view[data-view="home"] .mic-label { display: none; }
 
-  .summary { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s2); }
+  .summary { grid-template-columns: 1fr; gap: var(--s2); }
   .stat { padding: var(--s3) var(--s2); min-width: 0; }
-  .stat-primary { grid-column: 1 / -1; }
+  .stat-primary { grid-column: auto; }
   .stat-primary .stat-value { font-size: 32px; }
   .stat-ic { width: 32px; height: 32px; }
   .stat-value { font-size: 1.15rem; }

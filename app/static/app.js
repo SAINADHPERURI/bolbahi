@@ -71,6 +71,15 @@ const AVATAR_COLORS = ["#0F766E", "#F59E0B", "#4F46E5", "#E11D48", "#65A30D", "#
 // ---------- 2. HELPERS ----------
 const LANGKEY = () => (state.lang.split("-")[0] || "en");
 function tr(key, vars) { return window.I18N ? I18N.t(key, vars) : key; }
+// Localized customer name + avatar initial (script matches the UI language).
+function dname(canonical) {
+  if (!canonical) return "";
+  return window.NAMES ? NAMES.displayName(canonical, LANGKEY()) : canonical;
+}
+function dInitial(displayed) {
+  if (window.NAMES) return NAMES.avatarInitial(displayed);
+  return (displayed || "?").charAt(0).toUpperCase();
+}
 function speak(text) {
   if (!text || state.muted || !window.VOICE) return;
   const ok = VOICE.speak(text, LANGKEY());
@@ -292,7 +301,7 @@ function renderUnderstood(p, reply) {
     c.appendChild(k); c.appendChild(v);
     els.uChips.appendChild(c);
   };
-  add(tr("u_customer"), p.customer);
+  add(tr("u_customer"), dname(p.customer));
   add(tr("u_amount"), p.amount != null ? "₹" + fmt(p.amount) : null);
   const typeLabel = p.intent === "add_payment" ? tr("type_payment")
     : (p.intent === "add_credit" ? tr("type_credit") : p.intent);
@@ -332,12 +341,12 @@ function setType(t) {
 }
 function showConfirm(p) {
   state.pending = p; state.saving = false;
-  els.cfCustomer.value = p.customer || "";
+  els.cfCustomer.value = p.customer ? dname(p.customer) : "";
   els.cfAmount.value = p.amount != null ? p.amount : "";
   els.cfItem.value = p.item || "";
   els.cfQuantity.value = p.quantity || "";
   setType(p.intent === "add_payment" ? "payment" : "credit");
-  els.cfAvatar.textContent = (p.customer || "?").charAt(0).toUpperCase();
+  els.cfAvatar.textContent = dInitial(dname(p.customer || "?"));
   els.cfAvatar.style.background = colorFor(p.customer || "?");
   els.sourceBadge.textContent = p.source === "ai" ? tr("source_ai") : tr("source_rules");
   const conf = Math.round((p.confidence || 0) * 100);
@@ -348,7 +357,7 @@ function showConfirm(p) {
   openModal(els.confirmModal);
   const spokenType = state.pendingType === "payment" ? tr("type_payment") : tr("amt_udhaar");
   speak(tr("confirm_spoken", {
-    customer: p.customer || "",
+    customer: dname(p.customer) || "",
     amount: p.amount != null ? p.amount : "",
     type: spokenType,
   }));
@@ -375,7 +384,7 @@ function renderMultiEntries(p) {
 
     const name = document.createElement("input");
     name.type = "text"; name.className = "multi-name";
-    name.value = e.customer || "";
+    name.value = e.customer ? dname(e.customer) : "";
     name.setAttribute("aria-label", tr("field_customer"));
 
     const amt = document.createElement("input");
@@ -470,11 +479,15 @@ async function confirmSave() {
     });
     setStatus(tr("status_saved"), "ok");
     const typeLabel = entry.type === "payment" ? tr("type_payment") : tr("amt_udhaar");
-    toast(tr("toast_saved", { customer: entry.customer, amount: fmt(entry.amount), type: typeLabel }));
+    const dispName = dname(entry.customer);
+    toast(tr("toast_saved", { customer: dispName, amount: fmt(entry.amount), type: typeLabel }));
     if (LANGKEY() === "en") {
-      speak(`Saved. ${entry.customer}, ${fmt(entry.amount)} rupees ${typeLabel}.`);
+      speak(`Saved. ${dispName}, ${fmt(entry.amount)} rupees ${typeLabel}.`);
     } else {
-      speak(entry.spoken_reply || tr("status_saved"));
+      // Replace the canonical name in the server reply with the localized one.
+      const reply = (entry.spoken_reply || tr("status_saved"));
+      speak(entry.customer && entry.customer !== dispName
+        ? reply.split(entry.customer).join(dispName) : reply);
     }
     closeConfirm();
     state.pending = null;
@@ -509,14 +522,17 @@ async function runQuery(text) {
       speak(tr("unknown_reply")); return;
     }
     renderUnderstood({ intent: "balance_query", customer: q.customer }, q.spoken_reply);
-    toast(q.spoken_reply);
-    setStatus(q.spoken_reply, "ok");
+    const qDisp = dname(q.customer);
+    const qReply = (q.customer && q.customer !== qDisp && q.spoken_reply)
+      ? q.spoken_reply.split(q.customer).join(qDisp) : q.spoken_reply;
+    toast(qReply);
+    setStatus(qReply, "ok");
     if (LANGKEY() === "en" && q.customer) {
       speak(q.balance > 0
-        ? `${q.customer} owes ${fmt(q.balance)} rupees.`
-        : `${q.customer} is all clear.`);
+        ? `${qDisp} owes ${fmt(q.balance)} rupees.`
+        : `${qDisp} is all clear.`);
     } else {
-      speak(q.spoken_reply);
+      speak(qReply);
     }
   } catch (err) { setStatus(tr("toast_undo_fail", { err: err.message }), "error"); }
 }
@@ -655,12 +671,12 @@ function renderCollect(s) {
     const av = document.createElement("div");
     av.className = "avatar";
     av.style.background = colorFor(d.customer);
-    av.textContent = d.customer.charAt(0).toUpperCase();
+    av.textContent = dInitial(dname(d.customer));
     const meta = document.createElement("div");
     meta.className = "collect-meta";
     const name = document.createElement("div");
     name.className = "collect-name";
-    name.textContent = d.customer;
+    name.textContent = dname(d.customer);
     const sub = document.createElement("div");
     sub.className = "collect-sub";
     sub.textContent = d.last_paid_days == null ? tr("collect_never")
@@ -682,7 +698,7 @@ function renderInsight(s) {
   if (!has) { els.insightChip.classList.add("hidden"); return; }
   let msg = "";
   if (s.oldest_unpaid_customer && (s.oldest_unpaid_days || 0) > 0) {
-    msg = tr("insight_oldest", { name: s.oldest_unpaid_customer, n: s.oldest_unpaid_days });
+    msg = tr("insight_oldest", { name: dname(s.oldest_unpaid_customer), n: s.oldest_unpaid_days });
   } else if ((s.week_received || 0) > 0) {
     msg = tr("insight_collected", { amount: fmt(s.week_received) });
   } else if ((s.week_credit || 0) > 0) {
@@ -746,7 +762,7 @@ async function refreshRecent() {
         ? '<svg viewBox="0 0 24 24" width="16" height="16" fill="none"><path d="M12 19V5M6 11l6-6 6 6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>'
         : '<svg viewBox="0 0 24 24" width="16" height="16" fill="none"><path d="M12 5v14M6 13l6 6 6-6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
       const meta = document.createElement("div"); meta.className = "recent-meta";
-      meta.textContent = r.customer + (r.item ? " · " + r.item : "");
+      meta.textContent = dname(r.customer) + (r.item ? " · " + r.item : "");
       const amt = document.createElement("span");
       amt.className = "recent-amt " + r.type;
       amt.textContent = r.type === "credit"
@@ -782,9 +798,9 @@ function customerRow(c) {
   const row = document.createElement("div"); row.className = "cust-row";
   const av = document.createElement("div"); av.className = "avatar";
   av.style.background = colorFor(c.customer);
-  av.textContent = c.customer.charAt(0).toUpperCase();
+  av.textContent = dInitial(dname(c.customer));
   const meta = document.createElement("div"); meta.className = "cust-meta";
-  const name = document.createElement("div"); name.className = "cust-name"; name.textContent = c.customer;
+  const name = document.createElement("div"); name.className = "cust-name"; name.textContent = dname(c.customer);
   const sub = document.createElement("div"); sub.className = "cust-sub"; sub.textContent = relDay(c.last_at);
   meta.appendChild(name); meta.appendChild(sub);
   const pill = document.createElement("span");
@@ -801,8 +817,9 @@ function emptyCustomers() {
   d.appendChild(p); return d;
 }
 async function showCustomer(name) {
-  els.custModalTitle.textContent = name;
-  els.cmAvatar.textContent = name.charAt(0).toUpperCase();
+  const disp = dname(name);
+  els.custModalTitle.textContent = disp;
+  els.cmAvatar.textContent = dInitial(disp);
   els.cmAvatar.style.background = colorFor(name);
   els.custTimeline.textContent = "";
   els.custTimeline.appendChild(skeleton(2));
@@ -860,7 +877,7 @@ function ledgerRow(r) {
     : '<svg viewBox="0 0 24 24" width="18" height="18" fill="none"><path d="M12 5v14M6 13l6 6 6-6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const meta = document.createElement("div"); meta.className = "led-meta";
   const title = document.createElement("div"); title.className = "led-title";
-  title.textContent = r.customer + (r.item ? " · " + r.item : "");
+  title.textContent = dname(r.customer) + (r.item ? " · " + r.item : "");
   const sub = document.createElement("div"); sub.className = "led-sub";
   sub.textContent = new Date(r.created_at).toLocaleTimeString(state.lang, { hour: "2-digit", minute: "2-digit" });
   meta.appendChild(title); meta.appendChild(sub);
