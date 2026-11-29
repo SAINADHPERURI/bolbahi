@@ -17,6 +17,8 @@ import os
 import sqlite3
 from datetime import datetime, timedelta, timezone
 
+from app import translit
+
 # Default DB file lives next to the app; Docker mounts a volume over this path.
 DB_PATH = os.environ.get("BOLBAHI_DB", "bolbahi.db")
 
@@ -60,6 +62,50 @@ def init_db() -> None:
         conn.commit()
     finally:
         conn.close()
+    # Canonicalize legacy non-Latin / mixed-case customer names (merges dupes).
+    canonicalize_all()
+
+
+def canonicalize_all() -> int:
+    """Merge customers whose names canonicalize to the same Latin form.
+
+    Re-points transactions to the canonical customer and deletes the duplicate
+    rows. Returns the number of duplicate customer rows merged away. Safe to
+    call on every startup (idempotent once names are canonical).
+    """
+    conn = get_connection()
+    try:
+        rows = conn.execute("SELECT id, name FROM customers").fetchall()
+        # Map canonical -> surviving customer id (keep the lowest id).
+        canon_to_id: dict[str, int] = {}
+        # First pass: pick a survivor per canonical name.
+        ordered = sorted(rows, key=lambda r: r["id"])
+        for r in ordered:
+            c = translit.canonical(r["name"])
+            if c not in canon_to_id:
+                canon_to_id[c] = r["id"]
+        merged = 0
+        # Phase 1: re-point transactions from duplicates to the survivor, drop.
+        for r in ordered:
+            c = translit.canonical(r["name"])
+            keep_id = canon_to_id[c]
+            if r["id"] == keep_id:
+                continue
+            conn.execute(
+                "UPDATE transactions SET customer_id = ? WHERE customer_id = ?",
+                (keep_id, r["id"]),
+            )
+            conn.execute("DELETE FROM customers WHERE id = ?", (r["id"],))
+            merged += 1
+        # Phase 2: rename each survivor to its canonical Latin spelling.
+        for c, keep_id in canon_to_id.items():
+            row = conn.execute("SELECT name FROM customers WHERE id = ?", (keep_id,)).fetchone()
+            if row and row["name"] != c:
+                conn.execute("UPDATE customers SET name = ? WHERE id = ?", (c, keep_id))
+        conn.commit()
+        return merged
+    finally:
+        conn.close()
 
 
 def _get_or_create_customer(conn: sqlite3.Connection, name: str) -> int:
@@ -82,6 +128,7 @@ def add_entry(
     raw_text: str | None = None,
 ) -> dict:
     """Insert a transaction and return the stored entry plus the new balance."""
+    customer = translit.canonical(customer)
     conn = get_connection()
     try:
         customer_id = _get_or_create_customer(conn, customer)
