@@ -637,11 +637,12 @@ body.drawer-open { overflow: hidden; }
   border-radius: var(--radius-card); padding: var(--s3) var(--s4);
 }
 .u-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--s2); }
-.u-title { font-size: .9rem; font-weight: 700; color: var(--ink-soft); text-transform: uppercase; letter-spacing: .03em; }
+.u-title { font-size: .9rem; font-weight: 700; color: var(--ink); text-transform: uppercase; letter-spacing: .03em; }
 .u-chips { display: flex; flex-wrap: wrap; gap: var(--s2); }
 .u-chip { background: var(--surface); border: 1px solid var(--line);
+  color: var(--ink);
   border-radius: var(--radius-pill); padding: var(--s1) var(--s3); font-size: .9rem; font-weight: 600; }
-.u-reply { margin: var(--s2) 0 0; font-size: .92rem; color: var(--ink-soft); }
+.u-reply { margin: var(--s2) 0 0; font-size: .92rem; color: var(--ink); }
 
 /* ---------- 13c. RECENT ACTIVITY ---------- */
 .recent-panel .panel-head { margin-bottom: var(--s2); }
