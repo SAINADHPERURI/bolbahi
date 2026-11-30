@@ -1,0 +1,18 @@
+# Keep the build context small and reproducible.
+.git
+.gitignore
+.github
+.venv
+__pycache__
+**/__pycache__
+*.pyc
+.pytest_cache
+bolbahi.db
+*.db
+.env
+.env.*
+node_modules
+tests/selenium/artifacts
+docs
+*.md
+!README.md

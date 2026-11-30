@@ -1,0 +1,32 @@
+# Render blueprint for Bolbahi.
+# One-click deploy: in Render, "New +" -> "Blueprint" -> pick this repo.
+# It builds the Dockerfile, runs it as a web service, and attaches a
+# persistent disk at /data so the SQLite database survives restarts/deploys.
+#
+# Optional AI: set TOKENHARBOR_API_KEY + TOKENHARBOR_MODEL in the Render
+# dashboard (Environment) to enable the AI assist. The app runs fine without.
+services:
+  - type: web
+    name: bolbahi
+    runtime: docker
+    plan: free
+    region: oregon
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: BOLBAHI_DB
+        value: /data/bolbahi.db
+      - key: LLM_DAILY_CAP
+        value: "200"
+      - key: TOKENHARBOR_API_KEY
+        sync: false
+      - key: TOKENHARBOR_MODEL
+        sync: false
+      - key: TOKENHARBOR_BASE_URL
+        value: https://tokenharbor.ai/v1
+    disk:
+      name: bolbahi-data
+      mountPath: /data
+      sizeGB: 1
